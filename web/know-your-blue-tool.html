@@ -1,0 +1,3196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Know Your Blue Tool</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f7; --card: #fff; --text: #1d2127; --muted: #667; --line: #d9dce1;
+    --accent: #0b66c3; --danger: #b3261e; --warn: #8a5a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a; --card: #1e2127; --text: #e6e8eb; --muted: #9aa0aa; --line: #343942;
+      --accent: #5aa9ff; --danger: #ff8a80; --warn: #ffc457;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 4px 0 12px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  section.danger { border-color: var(--danger); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .row > span:first-child { color: var(--muted); }
+  .row > span:last-child { text-align: right; overflow-wrap: anywhere; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  button, select, input[type=number] { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--card); }
+  section.danger button { color: var(--danger); border-color: var(--danger); }
+  button:disabled, select:disabled, input:disabled { opacity: .5; cursor: default; }
+  input[type=number] { width: 90px; }
+  .tag { font-size: 12px; color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 0 5px; margin-left: 6px; }
+  .note { color: var(--muted); font-size: 13px; }
+  label.note { display: block; margin-top: 14px; }
+  button.device { display: flex; justify-content: space-between; gap: 12px; width: 100%; margin-bottom: 6px; text-align: left; }
+  button.device[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  #message { min-height: 1.45em; margin: 8px 0; }
+  #message.error, .status.error { color: var(--danger); }
+  .status { margin: 8px 0 0; min-height: 1.45em; }
+  pre { max-height: 220px; overflow: auto; font-size: 12px; margin: 8px 0 0; }
+  .language { margin-left: auto; }
+  button:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.8); }
+  button.busy::before { content: ""; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.5em;
+    vertical-align: -0.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+    animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  progress { width: 100%; accent-color: var(--accent); }
+  textarea.outdated { opacity: 0.45; }
+  .stale [inert] { opacity: 0.45; }
+  textarea { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, Consolas, monospace; }
+  .row[hidden] { display: none; }
+  .row.stacked { flex-wrap: wrap; justify-content: flex-start; }
+  .row .tag { margin: 0 auto 0 0; }
+  .row.stacked > span:last-child { flex-basis: 100%; text-align: left; }
+  .gears { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+  .gears label { display: flex; flex-direction: column; flex: 1 1 100px; font-size: 13px; color: var(--muted); }
+  .gears input[type=number] { width: 100%; font-size: 15px; color: var(--text); }
+  .load { display: grid; grid-template-columns: 1.5em 1fr 10.5em; align-items: center; gap: 8px; font-size: 13px; }
+  .load .track { background: var(--line); border-radius: 4px; height: 10px; overflow: hidden; }
+  .load .bar { display: block; background: var(--accent); height: 100%; }
+  .load > span:last-child { text-align: right; }
+  .named .load { grid-template-columns: 6em 1fr 10.5em; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Know Your Blue Tool</h1>
+  <section>
+    <div class="toolbar">
+      <button id="add" class="primary" data-i18n="add">Add device</button>
+      <label class="language"><span data-i18n="language">Language</span>
+        <select id="language">
+          <option value="en">English</option>
+          <option value="de">Deutsch</option>
+          <option value="pl">Polski</option>
+        </select>
+      </label>
+    </div>
+    <label class="note"><input type="checkbox" id="show-all">
+      <span data-i18n="troubleshooting"></span></label>
+  </section>
+  <section id="devices" hidden>
+    <h2 data-i18n="devices">Devices</h2>
+    <div id="device-list"></div>
+    <div class="toolbar">
+      <button id="connect" data-i18n="connect" hidden>Connect</button>
+      <button id="refresh" data-i18n="refresh" hidden>Refresh</button>
+      <button id="identify" data-i18n="identify" hidden>Identify</button>
+      <button id="disconnect" data-i18n="disconnect" hidden>Disconnect</button>
+      <button id="remove" data-i18n="remove" hidden>Remove</button>
+      <label id="auto-label" hidden><input type="checkbox" id="auto">
+        <span data-i18n="autoRefresh">auto refresh</span></label>
+    </div>
+  </section>
+  <div id="message" role="status"></div>
+  <div id="panels"></div>
+  <section>
+    <details>
+      <summary data-i18n="frameLog">Frame log</summary>
+      <button id="copy-log" data-i18n="copy">Copy</button>
+      <pre id="log"></pre>
+    </details>
+  </section>
+</main>
+
+<script>
+// BEGIN protocol
+"use strict";
+const GCY = (() => {
+  const CHARACTERISTIC_UUID = "02a6c0b1-0451-4000-b000-fb3210111989";
+  // Web Bluetooth only exposes services listed in advance.
+  const SERVICE_UUIDS = ["0000fde8-0000-1000-8000-00805f9b34fb", "02a6c0b0-0451-4000-b000-fb3210111989"];
+  const BOSCH_COMPANY_ID = 0x02a6;
+  const MessageType = Object.freeze({ READ: 1, WRITE: 2, WRITE_WITH_REPLY: 3 });
+  const Service = Object.freeze({ MCU: 0x12, LED: 0x13, LOGGING: 0x14, CHARGER: 0x18 });
+
+  const SLOT_STATES = ["not_used", "stand_by", "cool_down", "warm_up", "charging",
+    "charging_mode_complete", "full", "error"];
+  const CHARGING_MODES = Object.freeze({ 1: "standard", 2: "power_boost", 3: "long_life",
+    4: "storage", 5: "flight", 6: "slower_power_boost" });
+  const SLOT_ERRORS = ["battery_defect", "charger_defect", "charger_overheated", "battery_too_cold",
+    "battery_overheated", "battery_deep_discharged", "battery_charge_too_high"];
+  const TOOL_STATUS = ["standby", "running", "failure", "motor_overheated_alert",
+    "battery_overheated_warning", "electronics_overheated_warning", "kickback_control_activated",
+    "battery_low_warning", "motor_overheated_warning", "battery_overheated_alert",
+    "electronics_overheated_alert", "drop_control_activated", "restart_protection_activated",
+    "battery_low_alert"];
+  const PROCORE_CELL_IDS = new Set([145, 170, 171, 172, 173, 174, 175, 176, 177, 180, 181, 182,
+    183, 184, 185]);
+
+  const toUint = (bytes) => bytes.reduce((total, byte) => total * 256 + byte, 0);
+  const flagNames = (names, mask) => names.filter((_, bit) => mask & (1 << bit));
+
+  function checkRange(value, minimum, maximum) {
+    if (!Number.isInteger(value) || value < minimum || value > maximum) {
+      throw new RangeError(`value ${value} is outside of ${minimum}..${maximum}`);
+    }
+    return value;
+  }
+
+  function checkBool(value) {
+    if (typeof value !== "boolean") throw new TypeError("expected a boolean");
+    return value;
+  }
+
+  function ntcTemperature(raw) {
+    if (raw <= 0 || raw >= 255) return null;
+    const voltage = (raw * 5) / 255;
+    const ratio = ((voltage / (5 - voltage)) * 2.7) / 1.031e-5;
+    return Math.round((3995 / Math.log(ratio) - 273.15) * 10) / 10;
+  }
+
+  function insertedBattery([config, seriesByte, parallelByte, capacityByte, cellId]) {
+    if (config === 0) return null;
+    if (!(seriesByte || parallelByte || capacityByte)) {
+      return { kind: "GBA", voltage: config & 0x40 ? 14.4 : 18, capacityAh: null,
+        cellsSeries: null, cellsParallel: null, cellId: null };
+    }
+    const cellsSeries = (seriesByte >> 3) & 0x1f;
+    const cellsParallel = (parallelByte & 0x0f) + 1;
+    const capacityAh = (capacityByte / 20) * cellsParallel;
+    let kind = "GBA";
+    if (PROCORE_CELL_IDS.has(cellId)) kind = "ProCORE";
+    else if (Math.abs(capacityAh - 6.3) < 1e-9) kind = "EneRacer";
+    return { kind, voltage: Math.round(cellsSeries * 36) / 10, capacityAh,
+      cellsSeries, cellsParallel, cellId };
+  }
+
+  const codec = (size, decode, encode, maxSize = size) => ({ size, maxSize, decode, encode });
+  const unsigned = (size) => codec(size, toUint);
+  const flagByte = (data) => Boolean(data[0] & 1);
+  const ranged = (minimum, maximum, mask = 0xff) =>
+    codec(1, (data) => data[0] & mask, (value) => [checkRange(value, minimum, maximum)]);
+  const CODECS = {
+    // Product and electronics numbers: ten characters, the latter possibly padded.
+    number: codec(10, (data) => String.fromCharCode(...data).replace(/^[\0 ]+|[\0 ]+$/g, ""),
+      undefined, 13),
+    flag: codec(1, flagByte, (value) => [checkBool(value) ? 1 : 0]),
+    // The device expects the value 100 to be OR-ed into the written byte.
+    softStart: codec(1, flagByte, (value) => [100 | (checkBool(value) ? 1 : 0)]),
+    trigger: codec(0, undefined, (value) => [checkBool(value) ? 1 : 0]),
+    pin: codec(0, undefined, (value) => {
+      checkRange(value, 0, 9999);
+      return [value >> 8, value & 0xff];
+    }),
+    light: codec(1, (data) => ({ enabled: Boolean(data[0] & 0x80), level: data[0] & 0x7f }),
+      ({ enabled, level }) => [checkRange(level, 0, 100) | (checkBool(enabled) ? 0x80 : 0)]),
+    chargingMode: codec(1, (data) => data[0], (value) => [checkRange(value, 1, 6)]),
+    // The buzzer uses 1 for on and 2 for off.
+    buzzer: codec(1, (data) => data[0] === 1, (value) => [checkBool(value) ? 1 : 2]),
+    percentage: codec(1, (data) => data[0] & 0x7f),
+    serialNumber: codec(5, (data) => {
+      const number = toUint(data);
+      return number ? String(number).padStart(9, "0") : "";
+    }),
+    productionDate: codec(3, (data) => {
+      const year = toUint(data.slice(0, 2));
+      return year || data[2] ? { year, month: data[2] } : null;
+    }),
+    protocolVersion: codec(3, (data) => [...data].join(".")),
+    toolStatus: codec(1, (data) => flagNames(TOOL_STATUS, data[0] | ((data[1] ?? 0) << 8)),
+      undefined, 2),
+    // The device counts in steps of 100 ms.
+    runtime: codec(4, (data) => toUint(data) / 10),
+    slotStates: codec(1, (data) => [...data], undefined, 16),
+    derating: codec(1, (data) => data[0] === 2),
+    slotError: codec(2, (data) => flagNames(SLOT_ERRORS, data[1] & 0x7f)),
+    temperature: codec(1, (data) => ntcTemperature(data[0])),
+    insertedBattery: codec(5, insertedBattery),
+    healthStatus: codec(1, (data) => ({ available: (data[0] & 0x07) === 0x07,
+      ready: (data[0] & 0x47) === 0x47 })),
+  };
+
+  const command = (service, objectId, valueCodec, options = {}) => Object.freeze({
+    service, objectId, codec: valueCodec, perSlot: false, readable: true,
+    repliesToWrite: true, dangerous: false, ...options });
+  const { MCU, LED, LOGGING, CHARGER } = Service;
+  const perSlot = { perSlot: true };
+  const action = { readable: false, repliesToWrite: false };
+
+  const COMMANDS = Object.freeze({
+    bare_number: command(MCU, 0x009a, CODECS.number),
+    serial_number: command(MCU, 0x00a4, CODECS.serialNumber),
+    elo_number: command(MCU, 0x00ab, CODECS.number),
+    production_date: command(MCU, 0x00d3, CODECS.productionDate),
+    used_protocol_version: command(MCU, 0x0013, CODECS.protocolVersion),
+    max_protocol_version: command(MCU, 0x0007, CODECS.protocolVersion),
+    identify: command(MCU, 0x0100, CODECS.trigger, action),
+    battery_level: command(MCU, 0x0023, CODECS.percentage),
+    status: command(MCU, 0x0028, CODECS.toolStatus),
+    kickback_level: command(MCU, 0x0089, ranged(1, 3)),
+    e_clutch: command(MCU, 0x008a, CODECS.flag),
+    soft_start: command(MCU, 0x008b, CODECS.softStart),
+    ui_brightness: command(MCU, 0x008d, CODECS.light),
+    ui_afterglow: command(MCU, 0x008e, ranged(5, 99, 0x7f)),
+    work_light_brightness: command(MCU, 0x008f, CODECS.light),
+    work_light_afterglow: command(MCU, 0x0090, ranged(0, 99, 0x7f)),
+    led_afterglow: command(LED, 0x0012, ranged(0, 99, 0x7f)),
+    motor_lock: command(MCU, 0x007d, CODECS.flag, { dangerous: true }),
+    locked: command(MCU, 0x0078, codec(1, flagByte)),
+    unlock_pin: command(MCU, 0x007b, CODECS.pin, { ...action, dangerous: true }),
+    factory_reset: command(MCU, 0x0067, CODECS.trigger, { ...action, dangerous: true }),
+    motor_runtime: command(LOGGING, 0x001a, CODECS.runtime),
+    kickback_activations: command(LOGGING, 0x001e, unsigned(2)),
+    drop_control_activations: command(LOGGING, 0x0020, unsigned(2)),
+    restart_protection_activations: command(LOGGING, 0x0042, unsigned(2)),
+    slot_states: command(CHARGER, 0x0012, CODECS.slotStates),
+    communication_slot: command(CHARGER, 0x0023, unsigned(1)),
+    inserted_battery: command(CHARGER, 0x0034, CODECS.insertedBattery, perSlot),
+    charging_mode: command(CHARGER, 0x003a, CODECS.chargingMode, perSlot),
+    default_charging_mode: command(CHARGER, 0x003c, CODECS.chargingMode, perSlot),
+    derating: command(CHARGER, 0x003e, CODECS.derating, perSlot),
+    charge_complete_tone: command(CHARGER, 0x0040, CODECS.buzzer, perSlot),
+    slot_error: command(CHARGER, 0x0045, CODECS.slotError, perSlot),
+    state_of_charge: command(CHARGER, 0x0067, unsigned(1), perSlot),
+    battery_temperature: command(CHARGER, 0x0069, CODECS.temperature, perSlot),
+    health_status: command(CHARGER, 0x0078, CODECS.healthStatus, perSlot),
+  });
+
+  function buildFrame(service, type, objectId, payload) {
+    const length = payload.length + 2;
+    if (length > 0x1f) throw new RangeError("payload does not fit into a frame");
+    return Uint8Array.from([service, (type << 5) | length, objectId >> 8, objectId & 0xff,
+      ...payload]);
+  }
+
+  const buildReadFrame = (service, objectId) =>
+    buildFrame(service, MessageType.READ, objectId, []);
+
+  function buildWriteFrame(name, value, slot) {
+    const { service, objectId, codec: valueCodec, perSlot: usesSlot, repliesToWrite } = COMMANDS[name];
+    if (!valueCodec.encode) throw new Error(`${name} cannot be written`);
+    let payload = valueCodec.encode(value);
+    if (usesSlot) payload = [checkRange(slot, 1, 255), ...payload];
+    const type = repliesToWrite ? MessageType.WRITE_WITH_REPLY : MessageType.WRITE;
+    return buildFrame(service, type, objectId, payload);
+  }
+
+  function parseFrame(data) {
+    if (data.length < 4) throw new Error("frame too short");
+    return { service: data[0], messageType: data[1] >> 5, objectId: (data[2] << 8) | data[3],
+      payload: data.slice(4) };
+  }
+
+  function decodeValue(name, payload) {
+    const { codec: valueCodec, perSlot: usesSlot } = COMMANDS[name];
+    if (!valueCodec.decode) throw new Error(`${name} cannot be read`);
+    const data = usesSlot ? payload.slice(1) : payload;
+    if ((usesSlot && !payload.length) || data.length < valueCodec.size) {
+      throw new Error(`${name}: reply too short`);
+    }
+    const value = valueCodec.decode(data.slice(0, valueCodec.maxSize));
+    return usesSlot ? { slot: payload[0], value } : value;
+  }
+
+  // Numbers may be written forwards or backwards.
+  function findModel(models, number) {
+    const candidates = [number, [...number].reverse().join("")].filter(Boolean);
+    const matches = (list) => candidates.some((candidate) => list.includes(candidate));
+    return models.find((model) => matches(model.numbers))
+      ?? models.find((model) => matches(model.elo_numbers))
+      ?? null;
+  }
+
+  return Object.freeze({ CHARACTERISTIC_UUID, SERVICE_UUIDS, BOSCH_COMPANY_ID, SLOT_STATES,
+    CHARGING_MODES, SLOT_ERRORS, TOOL_STATUS, COMMANDS, buildReadFrame, buildWriteFrame, parseFrame, decodeValue,
+    findModel, ntcTemperature });
+})();
+// END protocol
+
+// BEGIN stp
+// Protocol of newer tool modules: a short header and a protobuf message.
+const STP = (() => {
+  const CHARACTERISTIC_UUID = "02a6c0a1-0451-4000-b000-fb3210111989";
+  const MessageType = Object.freeze({ EVENT: 0, REQUEST: 1, RESPONSE: 2, ERROR: 3 });
+  const Access = Object.freeze({ READ: 0, WRITE: 1, EXECUTE: 2, NOTIFY: 3 });
+  const MessageId = Object.freeze({ SOFT_START: 76, PRODUCT: 89, TOOL_STATUS: 82, TOOL_INFO: 84,
+    IDENTITY: 88, ACCESS_TOKEN: 113, PERMISSION: 120, SPEED_LEVEL_RPM: 93, SPEED_LEVEL_COUNT: 94, VERSIONS: 97,
+    PANEL_BRIGHTNESS: 105, PANEL_AFTERGLOW: 106, GREETING: 107, DATA_LOG: 108, SPEED_CONTROL: 118, PRECISION_CONTROL: 119, KICKBACK_CONTROL: 123,
+    TOOL_COMMAND: 110, WORK_LIGHT_BRIGHTNESS: 121, WORK_LIGHT_AFTERGLOW: 122 });
+  // Addresses of the usage counters.
+  const COUNTERS = Object.freeze([80, 87, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134,
+    135, 137, 138, 139, 140, 81, 148, 149, 150, 151, 152, 153, 158, 159, 160, 161, 162,
+    107, 108, 109, 110, 111, 112]);
+
+  const POWERTRAIN_EVENTS = Object.freeze({ 4: "ok", 5: "warning", 6: "error", 7: "fatal",
+    9: "electronics_temperature_warning", 10: "electronics_temperature_error",
+    11: "electronics_temperature_fatal", 13: "motor_temperature_warning",
+    14: "motor_temperature_error", 15: "motor_temperature_fatal", 17: "eco_mode_warning",
+    18: "eco_mode_error", 21: "spindle_warning", 22: "spindle_error",
+    25: "spindle_cleaning_due", 29: "spindle_replacement_due", 33: "motor_runtime_pre_warning",
+    37: "motor_runtime_warning", 42: "undervoltage_error", 46: "cycle_duration_error",
+    49: "service_reminder_first", 53: "service_reminder_second" });
+  const BATTERY_EVENTS = Object.freeze({ 4: "ok", 5: "warning", 6: "error", 7: "fatal",
+    9: "temperature_warning", 10: "temperature_error", 11: "temperature_fatal",
+    13: "charge_warning", 14: "charge_error" });
+  const MCU_EVENTS = Object.freeze({ 4: "ok", 5: "warning", 6: "error", 7: "fatal",
+    10: "kickback_error", 14: "restart_protection_error", 18: "drop_detection_error",
+    22: "free_fall_error", 27: "acceleration_sensor_fatal", 29: "airflow_warning" });
+
+  function buildFrame(messageId, access, type = MessageType.REQUEST, payload = []) {
+    if (messageId < 0 || messageId > 0x7f) throw new RangeError("unsupported message id");
+    if (payload.length > 0xff) throw new RangeError("payload does not fit into a frame");
+    const control = (type << 3) | (messageId >> 6);
+    const service = ((messageId & 0x3f) << 2) | access;
+    if (!payload.length) return Uint8Array.from([0x04, control, service]);
+    return Uint8Array.from([0x24, control, payload.length, service, ...payload]);
+  }
+
+  function parseFrame(data) {
+    if (data.length < 3) throw new Error("frame too short");
+    const [transport, control] = data;
+    const lengthSize = (transport >> 5) & 0x03;
+    // Further header fields exist but were never seen from a tool.
+    if (lengthSize > 1 || transport & 0x18 || control & 0xe2) {
+      throw new Error("unsupported frame header");
+    }
+    let position = 2 + lengthSize;
+    const rejected = Boolean(control & 0x04);
+    // Status 0x02: not permitted, 0x0f: the tool cannot do it.
+    const status = rejected ? data[position] : null;
+    if (rejected) position += 1;
+    if (position >= data.length) throw new Error("frame too short");
+    const service = data[position];
+    const payload = data.slice(position + 1);
+    const frame = { messageId: ((control & 0x01) << 6) | (service >> 2), access: service & 0x03,
+      messageType: (control >> 3) & 0x03, payload, rejected, status };
+    if (!rejected && payload.length !== (lengthSize ? data[2] : 0)) {
+      throw new Error("payload length does not match");
+    }
+    return frame;
+  }
+
+  function encodeVarint(value) {
+    const result = [];
+    for (; value > 0x7f; value = Math.floor(value / 128)) result.push((value % 128) | 0x80);
+    result.push(value);
+    return result;
+  }
+
+  function decodeVarint(data, position) {
+    let value = 0;
+    for (let factor = 1; position < data.length; factor *= 128) {
+      const byte = data[position++];
+      value += (byte & 0x7f) * factor;
+      if (!(byte & 0x80)) return [value, position];
+    }
+    throw new Error("truncated number in message");
+  }
+
+  const encodeMessage = (fields) => Object.entries(fields).flatMap(
+    ([number, value]) => [...encodeVarint(number * 8), ...encodeVarint(value)]);
+
+  /** A packed repeated number field. */
+  function encodeNumbers(number, numbers) {
+    const packed = numbers.flatMap(encodeVarint);
+    return [...encodeVarint(number * 8 + 2), ...encodeVarint(packed.length), ...packed];
+  }
+
+  /** Map of field number to the list of its values: numbers or byte arrays. */
+  function decodeMessage(payload) {
+    const fields = {};
+    let position = 0;
+    while (position < payload.length) {
+      let key;
+      let value;
+      [key, position] = decodeVarint(payload, position);
+      if (key % 8 === 0) {
+        [value, position] = decodeVarint(payload, position);
+      } else if (key % 8 === 2) {
+        let length;
+        [length, position] = decodeVarint(payload, position);
+        if (position + length > payload.length) throw new Error("truncated field in message");
+        value = payload.slice(position, position + length);
+        position += length;
+      } else {
+        throw new Error("unsupported wire type");
+      }
+      (fields[Math.floor(key / 8)] ??= []).push(value);
+    }
+    return fields;
+  }
+
+  function unpackNumbers(values = []) {
+    return values.flatMap((value) => {
+      if (typeof value === "number") return [value];
+      const numbers = [];
+      for (let position = 0; position < value.length;) {
+        let number;
+        [number, position] = decodeVarint(value, position);
+        numbers.push(number);
+      }
+      return numbers;
+    });
+  }
+
+  function field(fields, number) {
+    const value = fields[number]?.at(-1);
+    if (value === undefined) throw new Error(`field ${number} is missing`);
+    return value;
+  }
+
+  function checkRange(value, minimum, maximum) {
+    if (!Number.isInteger(value) || value < minimum || value > maximum) {
+      throw new RangeError(`value ${value} is outside of ${minimum}..${maximum}`);
+    }
+    return value;
+  }
+
+  function checkBool(value) {
+    if (typeof value !== "boolean") throw new TypeError("expected a boolean");
+    return value;
+  }
+
+  const value = (messageId, decode, encode, dangerous = false, options = {}) =>
+    Object.freeze({ messageId, decode, encode, dangerous, ...options });
+  // A part of the favourite mode (4): application and spindle motion select it.
+  const favorite = (messageId, selector, decode, encode) =>
+    value(messageId, decode, encode, true, { selector, needsButton: true });
+  const precision = (selector) => favorite(MessageId.PRECISION_CONTROL, selector,
+    (fields) => ({ performance: field(fields, 6), rampUpMs: field(fields, 7) * 10 }),
+    ({ performance, rampUpMs }) => encodeMessage(
+      { 6: checkRange(performance, 1, 100), 7: checkRange(rampUpMs / 10, 0, 1000) }));
+  const ranged = (messageId, minimum, maximum, dangerous) => value(messageId,
+    (fields) => field(fields, 6),
+    (number) => encodeMessage({ 6: checkRange(number, minimum, maximum) }), dangerous);
+  // The first four characters of a product number, sent as a position from one.
+  const NUMBER_PREFIXES = (
+    "0600 0601 0602 0603 0607 0608 0611 0612 0613 0614 0615 0616 0617 0618 0619 1600 1601 " +
+    "1602 1603 1604 1605 1606 1607 1608 1609 1610 1611 1612 1613 1614 1615 1616 1617 1618 " +
+    "1619 1981 2600 2601 2602 2603 2604 2605 2606 2607 2608 2609 2610 2615 3600 3601 3602 " +
+    "3603 3604 3605 3606 3607 3608 3609 3610 3611 3612 3613 3614 3615 3616 3617 3618 3619 " +
+    "6035 6082 6800 6801 6802 6803 6804 6805 6806 6807 6808 6809 F00Y F012 F013 F015 F016 " +
+    "F034 F035 F03E F03F").split(" ");
+
+  /** Six bytes: prefix position and six bit characters; the serial number follows. */
+  function decodeProductNumber(data) {
+    let value = data.slice(1, 6).reduce((total, byte) => total * 256 + byte, 0);
+    let characters = "";
+    while (value) {
+      characters = String.fromCharCode((value % 64) + 32) + characters;
+      value = Math.floor(value / 64);
+    }
+    const number = `${NUMBER_PREFIXES[data[0] - 1] ?? ""}${characters}`;
+    if (number.length !== 10) throw new Error("no product number in the reply");
+    return number;
+  }
+
+  const VALUES = Object.freeze({
+    product_number: value(MessageId.PRODUCT, (fields) => decodeProductNumber(field(fields, 6))),
+    versions: value(MessageId.VERSIONS, (fields) => ({
+      software: field(fields, 6).join("."),
+      hardware: field(fields, 7).join("."),
+      bootloader: field(fields, 8).join("."),
+    })),
+    battery_level: value(MessageId.TOOL_INFO, (fields) => field(fields, 6)),
+    speed_level_count: ranged(MessageId.SPEED_LEVEL_COUNT, 2, 6, true),
+    // Transferred in tens of revolutions per minute.
+    speed_rpm: value(MessageId.SPEED_LEVEL_RPM,
+      (fields) => unpackNumbers(fields[6]).map((rpm) => rpm * 10),
+      (speeds) => encodeNumbers(6, speeds.map((rpm) => rpm / 10)), true, { needsButton: true }),
+    ui_brightness: value(MessageId.PANEL_BRIGHTNESS,
+      (fields) => (field(fields, 6) === 0 ? { automatic: true, level: null }
+        : { automatic: false, level: field(fields, 7) }),
+      ({ automatic, level }) => encodeMessage(
+        automatic ? { 6: 0 } : { 6: 1, 7: checkRange(level, 0, 100) })),
+    ui_afterglow: ranged(MessageId.PANEL_AFTERGLOW, 5, 99),
+    work_light_brightness: value(MessageId.WORK_LIGHT_BRIGHTNESS,
+      (fields) => ({ enabled: Boolean(field(fields, 6)), level: fields[7]?.at(-1) ?? 0 }),
+      ({ enabled, level }) => encodeMessage(
+        checkBool(enabled) ? { 6: 1, 7: checkRange(level, 0, 100) } : { 6: 0 })),
+    work_light_afterglow: ranged(MessageId.WORK_LIGHT_AFTERGLOW, 0, 99),
+    soft_start: value(MessageId.SOFT_START, (fields) => Boolean(field(fields, 6)),
+      (on) => encodeMessage({ 6: checkBool(on) ? 1 : 0 })),
+    identity: value(MessageId.IDENTITY,
+      (fields) => [...field(fields, 6)].map((byte) => byte.toString(16).padStart(2, "0")).join("")),
+    favorite_forward: precision([4, 1, 2]),
+    favorite_reverse: precision([4, 1, 1]),
+    favorite_chiseling: precision([4, 2, 3]),
+    favorite_kickback: favorite(MessageId.KICKBACK_CONTROL, [4, 1, 127],
+      (fields) => ({ enabled: Boolean(field(fields, 6)), early: Boolean(field(fields, 7)) }),
+      ({ enabled, early }) => {
+        if (checkBool(early) && !checkBool(enabled)) throw new RangeError("KickBack is off");
+        return encodeMessage({ 6: enabled ? 1 : 0, 7: early ? 1 : 0 });
+      }),
+    favorite_idle_soft_start: favorite(MessageId.SPEED_CONTROL, [4, 2, 3],
+      (fields) => Boolean(field(fields, 6)),
+      (on) => encodeMessage({ 6: checkBool(on) ? 1 : 0 })),
+  });
+
+  // What the official application offers for the GBH 18V-34 CF.
+  const FAVORITE_CHOICES = Object.freeze({
+    favorite_forward: { performance: [70, 85, 100], rampUpMs: [100, 500, 1500, 3000] },
+    favorite_reverse: { performance: [70, 85, 100], rampUpMs: [100, 500, 1500, 3000] },
+    favorite_chiseling: { performance: [80, 100], rampUpMs: [] },
+  });
+
+  /** The bytes that name the part of a message; empty for ordinary values. */
+  const selectorPayload = (name) => (VALUES[name].selector
+    ? encodeMessage(Object.fromEntries(VALUES[name].selector.map((part, index) => [index + 1, part])))
+    : []);
+
+  /** Replies repeat the selector, which tells apart late answers about another part. */
+  function matchesSelector(name, payload) {
+    const fields = decodeMessage(payload);
+    return (VALUES[name].selector ?? []).every((part, index) => fields[index + 1]?.at(-1) === part);
+  }
+
+  /** Speeds must stay within `limits`, be multiples of 100 and not decrease. */
+  function checkSpeeds(speeds, count, [lowest, highest]) {
+    const valid = speeds.length === count && speeds.every((rpm, index) => Number.isInteger(rpm)
+      && rpm % 100 === 0 && rpm >= lowest && rpm <= highest
+      && (index === 0 || rpm >= speeds[index - 1]));
+    if (!valid) throw new RangeError("invalid speeds");
+    return speeds;
+  }
+
+  const buildCounterFrame = (address) => buildFrame(MessageId.DATA_LOG, Access.READ,
+    MessageType.REQUEST, encodeNumbers(6, [address]));
+
+  /** Address and value of a usage counter reply. */
+  function decodeCounter(payload) {
+    const fields = decodeMessage(payload);
+    return { address: unpackNumbers(fields[6])[0], value: unpackNumbers(fields[7])[0] };
+  }
+
+  /**
+   * Seconds in the modes auto, favourite and soft of a rotary hammer. Other tools
+   * might use the addresses differently, so the parts must add up to the motor
+   * runtime and more than the first one must have been used.
+   */
+  function modeTimes(counters) {
+    const parts = [160, 161, 162].map((address) => counters[address]);
+    const sum = parts.reduce((total, part) => total + part, 0);
+    if (!(Math.abs(sum - counters[80]) <= 10) || !(parts[1] || parts[2])) return null;
+    return parts.map((part) => part / 10);
+  }
+
+  /** Seconds without and with eco mode, if the tool has used it. */
+  function ecoTimes(counters) {
+    const parts = [158, 159].map((address) => counters[address]);
+    if (!(Math.abs(parts[0] + parts[1] - counters[80]) <= 10) || !parts[1]) return null;
+    return parts.map((part) => part / 10);
+  }
+
+  /**
+   * Runs by duration, shortest first, if they fit the number of times switched
+   * on (very short runs seem not to be counted).
+   */
+  function runLengths(counters) {
+    const runs = [107, 108, 109, 110, 111, 112].map((address) => counters[address]);
+    const sum = runs.reduce((total, count) => total + count, 0);
+    return counters[87] && sum <= counters[87] && sum >= 0.9 * counters[87] ? runs : null;
+  }
+
+  /**
+   * Motor revolutions per tool revolution: counters 148 to 153 hold the motor
+   * speeds of the first six levels. `null` unless all levels give the same ratio.
+   */
+  function gearRatio(counters, speeds = []) {
+    const ratios = speeds.slice(0, 6).map((rpm, index) => counters[148 + index] / rpm);
+    const valid = ratios.length && ratios.every((ratio) => ratio > 0 && Number.isFinite(ratio)
+      && Math.abs(ratio - ratios[0]) < 0.005 * ratios[0]);
+    return valid ? ratios[0] : null;
+  }
+
+  /** Turn raw counters (address to value) into statistics; `null` marks missing ones. */
+  function statistics(counters) {
+    const one = (address, convert = (raw) => raw) =>
+      (address in counters ? convert(counters[address]) : null);
+    const group = (addresses, convert) => (addresses.every((address) => address in counters)
+      ? addresses.map((address) => convert(counters[address])) : null);
+    const seconds = (raw) => raw / 10; // counted in steps of 100 ms
+    const pair = (raw) => [raw % 0x10000, Math.floor(raw / 0x10000)];
+    const bothHalves = (raw) => pair(raw)[0] + pair(raw)[1];
+    return {
+      motorRuntime: one(80, seconds),
+      switchCycles: one(87),
+      powerRanges: group([125, 126, 127, 128, 129, 130, 131, 132], seconds),
+      kickbackActivations: one(139, (raw) => pair(raw)[0]),
+      dropActivations: one(139, (raw) => pair(raw)[1]),
+      restartProtectionActivations: one(140, (raw) => pair(raw)[0]),
+      // Also counts while the motor stands still, so it cannot be below its runtime.
+      poweredTime: counters[81] >= counters[80] ? counters[81] / 10 : null,
+      motorSpeeds: group([148, 149, 150, 151, 152, 153], (rpm) => rpm),
+      modeTimes: modeTimes(counters),
+      ecoTimes: ecoTimes(counters),
+      runLengths: runLengths(counters),
+      // The attribution is inferred, not confirmed.
+      cutOffsHeat: one(133, bothHalves),
+      cutOffsMotor: one(134, bothHalves),
+      cutOffsOther: one(135, bothHalves),
+      powerReductionsHeat: one(137, bothHalves),
+      powerReductionsMotor: one(138, bothHalves),
+    };
+  }
+
+  /** Register a new token (`add`) or present a registered one. */
+  const buildTokenFrame = (token, add) => buildFrame(MessageId.ACCESS_TOKEN, Access.EXECUTE,
+    MessageType.REQUEST, encodeMessage({ 1: add ? 2 : 1, 6: token }));
+
+  /** `granted` is undefined while the tool still waits for its button. */
+  function decodeTokenReply(payload) {
+    const fields = decodeMessage(payload);
+    const verdict = fields[2]?.at(-1);
+    return { granted: verdict === 1 ? true : verdict === 2 ? false : undefined,
+      token: fields[6]?.at(-1) };
+  }
+
+  const factoryResetFrame = () => buildFrame(MessageId.TOOL_COMMAND, Access.EXECUTE,
+    MessageType.REQUEST, encodeMessage({ 1: 1 }));
+
+  const decodeValue = (name, payload) => VALUES[name].decode(decodeMessage(payload));
+
+  function decodeStatus(payload) {
+    const fields = decodeMessage(payload);
+    const events = (number, names) =>
+      unpackNumbers(fields[number]).map((code) => names[code] ?? `unknown_${code}`);
+    return { powertrain: events(6, POWERTRAIN_EVENTS), battery: events(7, BATTERY_EVENTS),
+      mcu: events(8, MCU_EVENTS) };
+  }
+
+  // What the tool is told when it asks who connected: an application.
+  const greetingReply = () => buildFrame(MessageId.GREETING, Access.READ, MessageType.RESPONSE,
+    encodeMessage({ 6: 2 }));
+
+  return Object.freeze({ CHARACTERISTIC_UUID, MessageType, Access, MessageId, VALUES, COUNTERS,
+    POWERTRAIN_EVENTS, BATTERY_EVENTS, MCU_EVENTS, buildFrame, parseFrame, decodeValue,
+    decodeStatus, greetingReply, checkSpeeds, gearRatio, buildCounterFrame, decodeCounter, statistics,
+    factoryResetFrame, buildTokenFrame, decodeTokenReply, FAVORITE_CHOICES, selectorPayload,
+    matchesSelector });
+})();
+// END stp
+</script>
+
+<script>
+"use strict";
+// BEGIN models
+const MODELS = [
+{"name":"GSR/GSB 18V-60 C Professional","category":"drill_driver","numbers":[],"elo_numbers":["16072335D9"],"features":["kickback_level","led_afterglow","e_clutch"]},
+{"name":"GSR/GSB 18V-85/110 C Professional","category":"drill_driver","numbers":[],"elo_numbers":["16072335DB"],"features":["kickback_level","led_afterglow"]},
+{"name":"GSR/GSB18V-755/975C","category":"drill_driver","numbers":[],"elo_numbers":["16072335DC"],"features":["kickback_level","led_afterglow","e_clutch"]},
+{"name":"GSR/GSB 18V-535 C Professional","category":"drill_driver","numbers":[],"elo_numbers":["16072335EY"],"features":["kickback_level","led_afterglow","e_clutch"]},
+{"name":"GSR 18V-60 C Professional","category":"drill_driver","numbers":["3601JG1100","3601JG1101","3601JG1140","3601JG1141","3601JG1142","3601JG1143","3601JG1150","3601JG1151","3601JG1152","3601JG1153","3601JG11B0","3601JG11B2"],"elo_numbers":["16072335D9"],"features":["kickback_level","led_afterglow","e_clutch"]},
+{"name":"GSB 18V-60 C Professional","category":"drill_driver","numbers":["3601JG2100","3601JG2101","3601JG2140","3601JG2141","3601JG2142","3601JG2143","3601JG2150","3601JG2151","3601JG2152","3601JG2153","3601JG21B0","3601JG21B2"],"elo_numbers":["16072335D9"],"features":["kickback_level","led_afterglow","e_clutch"]},
+{"name":"GSR18V-535C","category":"drill_driver","numbers":["3601JG1110"],"elo_numbers":["16072335EY"],"features":["kickback_level","led_afterglow","e_clutch"]},
+{"name":"GSB18V-535C","category":"drill_driver","numbers":["3601JG2110"],"elo_numbers":["16072335EY"],"features":["kickback_level","led_afterglow","e_clutch"]},
+{"name":"GSR 18V-85 C Professional","category":"drill_driver","numbers":["3601JG0100","3601JG0350"],"elo_numbers":["16072335DB"],"features":["kickback_level","led_afterglow"]},
+{"name":"GSB 18V-85 C Professional","category":"drill_driver","numbers":["3601JG0300","3601JG0340","3601JG0341","3601JG0150"],"elo_numbers":["16072335DB"],"features":["kickback_level","led_afterglow"]},
+{"name":"GSR 18V-110 C Professional","category":"drill_driver","numbers":["3601JG0101"],"elo_numbers":["16072335DB"],"features":["kickback_level","led_afterglow"]},
+{"name":"GSB 18V-110 C Professional","category":"drill_driver","numbers":["3601JG0301"],"elo_numbers":["16072335DB"],"features":["kickback_level","led_afterglow"]},
+{"name":"GSR18V-755C","category":"drill_driver","numbers":["3601JG0110"],"elo_numbers":["16072335DC"],"features":["kickback_level","led_afterglow"]},
+{"name":"GSB18V-755C","category":"drill_driver","numbers":["3601JG0310"],"elo_numbers":["16072335DC"],"features":["kickback_level","led_afterglow"]},
+{"name":"GSR18V-975C","category":"drill_driver","numbers":["3601JG0111"],"elo_numbers":["16072335DC"],"features":["kickback_level","led_afterglow"]},
+{"name":"GSB18V-975C","category":"drill_driver","numbers":["3601JG0311"],"elo_numbers":["16072335DC"],"features":["kickback_level","led_afterglow"]},
+{"name":"GSR18V-535 / GSR 18V-60 FC","category":"drill_driver","numbers":[],"elo_numbers":["16072335FR"],"features":["kickback_level","led_afterglow","e_clutch"]},
+{"name":"GSR18V-535FC","category":"drill_driver","numbers":["3601JG7110"],"elo_numbers":["16072335FR"],"features":["kickback_level","led_afterglow","e_clutch"]},
+{"name":"GSR 18V-60 FC Professional","category":"drill_driver","numbers":["3601JG7100","3601JG71B0","3601JG7150","3601JG7180","3601JG71K0","3601JG71E0","3601JG71L0"],"elo_numbers":["16072335FR"],"features":["kickback_level","led_afterglow","e_clutch"]},
+{"name":"GGS 18V-23 (P)LC Professional, GWS 18V-100/115/125 (P)C Professional, GWS18V-45(P)C","category":"angle_grinder_c","numbers":[],"elo_numbers":["16072335FZ"],"features":["soft_start"]},
+{"name":"GGS 18V-23 (P)LC Professional, GWS 18V-100/115/125 C Professional, GWS18V-45C","category":"angle_grinder_c","numbers":[],"elo_numbers":["16072335DJ"],"features":["soft_start"]},
+{"name":"GGS 18V-23 (P)LC Professional, GWS 18V-10 (P)C Professional, GWS18V-45(P)C","category":"angle_grinder_c","numbers":[],"elo_numbers":["16072335J7"],"features":["soft_start"]},
+{"name":"GGS 18V-23 LC Professional","category":"die_grinder","numbers":["3601B29100","3601B291B0","3601B29140","3601B29150"],"elo_numbers":["16072335FZ","16072335DJ","16072335J7"],"features":["soft_start"]},
+{"name":"GGS 18V-23 PLC Professional","category":"die_grinder","numbers":["3601B29200"],"elo_numbers":["16072335FZ","16072335DJ","16072335J7"],"features":["soft_start"]},
+{"name":"GGS 18V-10 SLC Professional","category":"die_grinder","numbers":["3601BB4000","3601BB40B0","3601BB4040"],"elo_numbers":["16072335MF"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V PSC","category":"angle_grinder_sc","numbers":[],"elo_numbers":["16072335FY"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V SC","category":"angle_grinder_sc","numbers":[],"elo_numbers":["16072335A4"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V SC / PSC","category":"angle_grinder_sc","numbers":[],"elo_numbers":["16072335J6"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWX 18V SC / PSC","category":"angle_grinder_sc","numbers":[],"elo_numbers":["16072335LB"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWX 18V C / PC","category":"angle_grinder_c","numbers":[],"elo_numbers":["16072335LC"],"features":["soft_start"]},
+{"name":"GWS 18V-100 C Professional","category":"angle_grinder_c","numbers":["3601JG3050","3601JG30B0"],"elo_numbers":["16072335DJ","16072335FZ"],"features":["soft_start"]},
+{"name":"GWS 18V-115 C Professional","category":"angle_grinder_c","numbers":["3601JG3103"],"elo_numbers":["16072335DJ","16072335FZ"],"features":["soft_start"]},
+{"name":"GWS 18V-125 C Professional","category":"angle_grinder_c","numbers":["3601JG3100","3601JG3140"],"elo_numbers":["16072335DJ","16072335FZ"],"features":["soft_start"]},
+{"name":"GWS 18V-125 PC Professional","category":"angle_grinder_c","numbers":["3601JG3E00"],"elo_numbers":["16072335FZ"],"features":["soft_start"]},
+{"name":"GWS18V-45C","category":"angle_grinder_c","numbers":["3601JG3110"],"elo_numbers":["16072335DJ","16072335FZ"],"features":["soft_start"]},
+{"name":"GWS18V-45PC","category":"angle_grinder_c","numbers":["3601JG3C10"],"elo_numbers":["16072335FZ"],"features":["soft_start"]},
+{"name":"GWS 18V-100 SC Professional","category":"angle_grinder_sc","numbers":["3601JG3350","3601JG33B0"],"elo_numbers":["16072335A4"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V-125 SC Professional","category":"angle_grinder_sc","numbers":["3601JG3450","3601JG34B0","3601JG3400"],"elo_numbers":["16072335A4"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V-150 SC Professional","category":"angle_grinder_sc","numbers":["3601JG3500"],"elo_numbers":["16072335A4"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V-115 SC Professional","category":"angle_grinder_sc","numbers":["3601JG3403"],"elo_numbers":["16072335A4"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V-125 PSC Professional","category":"angle_grinder_sc","numbers":["3601JG3F00"],"elo_numbers":["16072335FY"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS18V-45PSC","category":"angle_grinder_sc","numbers":["3601JG3D10"],"elo_numbers":["16072335FY"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V-10 C Professional","category":"angle_grinder_c","numbers":["3601JG30B1","3601JG3051","3601JG3101","3601JG3201"],"elo_numbers":["16072335J7"],"features":[]},
+{"name":"GWS 18V-10 PC Professional","category":"angle_grinder_c","numbers":["3601JG3E01","3601JG3EE0"],"elo_numbers":["16072335J7"],"features":[]},
+{"name":"GWS18V-45C","category":"angle_grinder_c","numbers":["3601JG3111"],"elo_numbers":["16072335J7"],"features":[]},
+{"name":"GWS18V-45PC","category":"angle_grinder_c","numbers":["3601JG3C11"],"elo_numbers":["16072335J7"],"features":[]},
+{"name":"GWX 18V-10 C Professional","category":"angle_grinder_c","numbers":["3601GB0200"],"elo_numbers":["16072335LC"],"features":[]},
+{"name":"GWX18V-50PC","category":"angle_grinder_c","numbers":["3601GB0610"],"elo_numbers":["16072335LC"],"features":[]},
+{"name":"GWX 18V-10 PC Professional","category":"angle_grinder_c","numbers":["3601GB0700"],"elo_numbers":["16072335LC"],"features":[]},
+{"name":"GWS 18V-10 SC Professional","category":"angle_grinder_sc","numbers":["3601JG34B1","3601JG3401","3601JG3451","3601JG3501","3601JG3601","3601JG33B1","3601JG3351"],"elo_numbers":["16072335J6"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V-10 PSC Professional","category":"angle_grinder_sc","numbers":["3601JG3F01"],"elo_numbers":["16072335J6"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS18V-45PSC","category":"angle_grinder_sc","numbers":["3601JG3D11"],"elo_numbers":["16072335J6"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWX 18V-10 SC Professional","category":"angle_grinder_sc","numbers":["3601GB04B0","3601GB0400","3601GB0450"],"elo_numbers":["16072335LB"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWX 18V-10 PSC Professional","category":"angle_grinder_sc","numbers":["3601GB0800"],"elo_numbers":["16072335LB"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDR / GDX / GDS 18V C","category":"impact_driver","numbers":[],"elo_numbers":["16072335EV"],"features":["soft_start","work_light_brightness","work_light_afterglow"]},
+{"name":"GDR18V-1800C","category":"impact_driver","numbers":["3601JG4110"],"elo_numbers":["16072335EV"],"features":["soft_start","work_light_brightness","work_light_afterglow"]},
+{"name":"GDR 18V-200 C Professional","category":"impact_driver","numbers":["3601JG41B0","3601JG4150","3601JG4100"],"elo_numbers":["16072335EV"],"features":["soft_start","work_light_brightness","work_light_afterglow"]},
+{"name":"GDX18V-1800C","category":"impact_driver","numbers":["3601JG4210"],"elo_numbers":["16072335EV"],"features":["soft_start","work_light_brightness","work_light_afterglow"]},
+{"name":"GDX 18V-200 C Professional","category":"impact_driver","numbers":["3601JG42B0","3601JG4250","3601JG4200","3601JG42B1"],"elo_numbers":["16072335EV"],"features":["soft_start","work_light_brightness","work_light_afterglow"]},
+{"name":"GDS18V-1800C","category":"impact_driver","numbers":["3601JG4310"],"elo_numbers":["16072335EV"],"features":["soft_start","work_light_brightness","work_light_afterglow"]},
+{"name":"GDS 18V-200 C Professional","category":"impact_driver","numbers":["3601JG43B0","3601JG4350","3601JG4300"],"elo_numbers":["16072335EV"],"features":["soft_start","work_light_brightness","work_light_afterglow"]},
+{"name":"GDR 18V-220 C Professional / GDR18V-1950C","category":"impact_driver_baracus_2","numbers":[],"elo_numbers":["16072335RJ"],"features":["soft_start","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDR 18V-220 C Professional","category":"impact_driver_baracus_2","numbers":["3601JL6000","3601JL60B0","3601JL6050","3601JL60E0","3601JL60L0"],"elo_numbers":["16072335RJ"],"features":["soft_start","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDR18V-1950C","category":"impact_driver_baracus_2","numbers":["3601JL6010"],"elo_numbers":["16072335RJ"],"features":["soft_start","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GAL 18V-160 C Professional","category":"charger","numbers":["2607226317","2607226321","2607226319","2607226331","2607226333","2607226337","2607226339","2607226323","2607226329","2607226327","2607226335","2607226341"],"elo_numbers":["1607503702","1607503707","1607503705"],"features":["charging_mode","default_charging_mode","slot_states","charge_complete_tone","identify"]},
+{"name":"GAL18V-160C","category":"charger","numbers":["2607226325"],"elo_numbers":["1607503705"],"features":["charging_mode","slot_states","default_charging_mode","charge_complete_tone","identify"]},
+{"name":"GWS 18V-15 SC Professional","category":"angle_grinder_sc","numbers":["3601JH61B0","3601JH61B2","3601JH6150","3601JH6102","3601JH6180"],"elo_numbers":["16072335F9"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V-15 SC Professional","category":"angle_grinder_sc","numbers":["3601JH6303"],"elo_numbers":["16072335LU"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GWX 18V-15 SC Professional","category":"angle_grinder_sc","numbers":["3601JH6502","3601JH65B2"],"elo_numbers":["16072335LD"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GKS 18V GC / C","category":"circular_saw_without_hmi","numbers":[],"elo_numbers":["16072335G6"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GKS 18V-68 GC Professional","category":"circular_saw_with_hmi","numbers":["3601FB5100","3601FB5101","3601FB51B0","3601FB51B1","3601FB5140","3601FB5150","3601FB51E0","3601FB5180"],"elo_numbers":["16072335G6"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GKS18V-25GC","category":"circular_saw_with_hmi","numbers":["3601FB5110"],"elo_numbers":["16072335G6"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GKT 18V-52 GC Professional / GKT18V-20GC","category":"circular_saw_with_hmi","numbers":[],"elo_numbers":["16072335F7"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GKT 18V-52 GC Professional","category":"circular_saw_with_hmi","numbers":["3601FB4000","3601FB40B0","3601FB4040","3601FB4050"],"elo_numbers":["16072335F7"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GKT18V-20GC","category":"circular_saw_with_hmi","numbers":["3601FB4010"],"elo_numbers":["16072335F7"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-34 CF Professional / GBH18V-34CQ","category":"hammer","numbers":[],"elo_numbers":["16072335MG"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-36 C Professional / GBH18V-36C","category":"hammer","numbers":[],"elo_numbers":["16072335F5"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-45 C Professional / GBH18V-45C","category":"hammer","numbers":[],"elo_numbers":["16072335F6","16072335NB"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-34 CF Professional","category":"hammer","numbers":["3611J14000","3611J14080","3611J14050"],"elo_numbers":["16072335MG"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH18V-34CQ","category":"hammer","numbers":["3611J14010"],"elo_numbers":["16072335MG"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-36 C Professional","category":"hammer","numbers":["3611J15000","3611J15080","3611J15050"],"elo_numbers":["16072335F5"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH18V-36C","category":"hammer","numbers":["3611J15010"],"elo_numbers":["16072335F5"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-45 C Professional","category":"hammer","numbers":["3611J13000","3611J130B0","3611J13050","3611J13150","3611J13120","3611J13180","3611J13080"],"elo_numbers":["16072335F6","16072335NB"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH18V-45C","category":"hammer","numbers":["3611J13010","3611J13110"],"elo_numbers":["16072335F6","16072335NB"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GCM 18V","category":"circular_saw_with_hmi","numbers":[],"elo_numbers":["16072335FM"],"features":["work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GCM 18V-305 GDC Professional","category":"circular_saw_with_hmi","numbers":["3601M43000","3601M43040","3601M430B0","3601M43080","3601M430K0"],"elo_numbers":["16072335FM"],"features":["work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GCM18V-12GDC","category":"circular_saw_with_hmi","numbers":["3601M43010"],"elo_numbers":["16072335FM"],"features":["work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSR/GSB 18V-150 C Professional / GSR/GSB18V-1330C","category":"drill_driver_second_gen","numbers":[],"elo_numbers":["16072335G8"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSR 18V-150 C Professional","category":"drill_driver_second_gen","numbers":["3601JJ5000","3601JJ5080","3601JJ50B0","3601JJ5051"],"elo_numbers":["16072335G8"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSR18V-1330C","category":"drill_driver_second_gen","numbers":["3601JJ5010"],"elo_numbers":["16072335G8"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSB 18V-150 C Professional","category":"drill_driver_second_gen","numbers":["3601JJ5100","3601JJ5180","3601JJ51B0","3601JJ51E0","3601JJ5151"],"elo_numbers":["16072335G8"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSB18V-1330C","category":"drill_driver_second_gen","numbers":["3601JJ5110"],"elo_numbers":["16072335G8"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDR/GDX/GDS 18V-210 C Professional / GDR/GDX/GDS18V-1860C","category":"impact_driver_baracus_plus","numbers":[],"elo_numbers":["16072335MK"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDR 18V-210 C Professional","category":"impact_driver_baracus_plus","numbers":["3601JJ0100","3601JJ01B0","3601JJ0150"],"elo_numbers":["16072335MK"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDR18V-1860C","category":"impact_driver_baracus_plus","numbers":["3601JJ0110"],"elo_numbers":["16072335MK"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDX 18V-210 C Professional","category":"impact_driver_baracus_plus","numbers":["3601JJ0200","3601JJ02B0","3601JJ0250"],"elo_numbers":["16072335MK"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDX18V-1860C","category":"impact_driver_baracus_plus","numbers":["3601JJ0210"],"elo_numbers":["16072335MK"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS 18V-210 C Professional","category":"impact_driver_baracus_plus","numbers":["3601JJ0300","3601JJ03B0","3601JJ0350"],"elo_numbers":["16072335MK"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS18V-1860C","category":"impact_driver_baracus_plus","numbers":["3601JJ0310"],"elo_numbers":["16072335MK"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS 18V-1000 C/1050 HC/1600 HC Professional / GDS18V-740C/770C/1180C","category":"impact_driver_hulk","numbers":[],"elo_numbers":["16072335LG"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS 18V-1000 C Professional","category":"impact_driver_hulk","numbers":["3601JJ8000","3601JJ80B0"],"elo_numbers":["16072335LG"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS 18V-1050 HC Professional","category":"impact_driver_hulk","numbers":["3601JJ8200","3601JJ82B0","3601JJ8250"],"elo_numbers":["16072335LG"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS18V-740C","category":"impact_driver_hulk","numbers":["3601JJ8010"],"elo_numbers":["16072335LG"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS18V-770C","category":"impact_driver_hulk","numbers":["3601JJ8210"],"elo_numbers":["16072335LG"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GRG 18V-16 C Professional / GRG18V-3600C","category":"rivet_gun","numbers":[],"elo_numbers":["1619PB6096"],"features":["work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GRG 18V-16 C Professional","category":"rivet_gun","numbers":["3601JK5000","3601JK5050","3601JK50E0","3601JK5080"],"elo_numbers":["1619PB6096"],"features":["work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GRG18V-3600C","category":"rivet_gun","numbers":["3601JK5010"],"elo_numbers":["1619PB6096"],"features":["work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-24 C Professional / GBH 187-LI Professional / GBH18V-24CN","category":"hammer","numbers":[],"elo_numbers":["1600A024XX"],"features":[]},
+{"name":"GCM 18V-216 DC Professional","category":"circular_saw_with_hmi","numbers":["3601M47000","3601M47040","3601M470B0"],"elo_numbers":["16072335ND"],"features":["work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS18V-450 HC Professional","category":"impact_driver_thor","numbers":["3601JK4000","3601JK40B0","3601JK4050"],"elo_numbers":["16072335N1"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS18V-330C","category":"impact_driver_thor","numbers":["3601JK4010"],"elo_numbers":["16072335N1"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS18V-450 PC Professional","category":"impact_driver_thor","numbers":["3601JK4100"],"elo_numbers":["16072335N1"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS18V-330PC","category":"impact_driver_thor","numbers":["3601JK4110"],"elo_numbers":["16072335N1"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSR/GSB 18V-90 (F)C Professional","category":"drill_driver_second_gen","numbers":[],"elo_numbers":["16072335JS"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSR 18V-90 C Professional","category":"drill_driver_second_gen","numbers":["3601JK6000","3601JK6050","3601JK6080"],"elo_numbers":["16072335JS"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSR18V-800C","category":"drill_driver_second_gen","numbers":["3601JK6010"],"elo_numbers":["16072335JS"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSB 18V-90 C Professional","category":"drill_driver_second_gen","numbers":["3601JK6100","3601JK6180","3601JK6150","3601JK61E0"],"elo_numbers":["16072335JS"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSB18V-800C","category":"drill_driver_second_gen","numbers":["3601JK6110"],"elo_numbers":["16072335JS"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSR 18V-90 FC Professional","category":"drill_driver_second_gen","numbers":["3601JK6200","3601JK6250","3601JK6280","3601JK62E0"],"elo_numbers":["16072335JS"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSR18V-800FC","category":"drill_driver_second_gen","numbers":["3601JK6210"],"elo_numbers":["16072335JS"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GWS 18V-15 PSC Professional","category":"angle_grinder_sc","numbers":["3601JH6B02"],"elo_numbers":["16072335P3"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GWX 18V-15 PSC Professional","category":"angle_grinder_sc","numbers":["3601JH6G02"],"elo_numbers":["16072335P7"],"features":["ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-40 C Professional / GBH18V-40C","category":"hammer","numbers":[],"elo_numbers":["16072335LE"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-40 C Professional","category":"hammer","numbers":["3611J17100","3611J17150","3611J171B0","3611J17180","3611J17120","3611J17080"],"elo_numbers":["16072335LE"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH18V-40C","category":"hammer","numbers":["3611J17110"],"elo_numbers":["16072335LE"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GST 18V-155 SC Professional / GST18V-60C","category":"vertical_saw_with_hmi","numbers":[],"elo_numbers":["16072335MX"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GST 18V-155 BC Professional / GST18V-60BC","category":"vertical_saw_with_hmi","numbers":[],"elo_numbers":["16072335MW"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GST 18V-155 SC Professional","category":"vertical_saw_with_hmi","numbers":["3601EB0000","3601EB00B0","3601EB0050","3601EB0040"],"elo_numbers":["16072335MX"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GST18V-60C","category":"vertical_saw_with_hmi","numbers":["3601EB0010"],"elo_numbers":["16072335MX"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GST 18V-155 BC Professional","category":"vertical_saw_with_hmi","numbers":["3601EB1000","3601EB10B0","3601EB1050","3601EB1040"],"elo_numbers":["16072335MW"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GST18V-60BC","category":"vertical_saw_with_hmi","numbers":["3601EB1010"],"elo_numbers":["16072335MW"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS 18V-330 HC Professional","category":"impact_driver_hawkeye","numbers":["3601JL5000","3601JL50B0","3601JL5050"],"elo_numbers":["16072335RD"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-28 C Professional","category":"hammer","numbers":["3611J20000","3611J20050"],"elo_numbers":["16072335NT"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH 18V-28 CF Professional","category":"hammer","numbers":["3611J21000","3611J21050","3611J21081"],"elo_numbers":["16072335NT"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GBH18V-28C","category":"hammer","numbers":["3611J20010"],"elo_numbers":["16072335NT"],"features":["work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GSH 14 C Professional","category":"demolition_hammer","numbers":["3611C44080","3611C440F0","3611C440L0","3611C440K0","3611C440E0","3611C440H0","3611C44090","3611C44060","3611C44050"],"elo_numbers":["1619P16862"],"features":["ui_brightness"]},
+{"name":"GSH 14 C Professional","category":"demolition_hammer","numbers":["3611C44000","3611C44020","3611C44030"],"elo_numbers":["1600A031HH"],"features":["ui_brightness"]},
+{"name":"GSH 14 C Professional","category":"demolition_hammer","numbers":["3611C440G0"],"elo_numbers":["1619P18096"],"features":["ui_brightness"]},
+{"name":"GAS 18V-12 MC Professional / GAS18V-110C","category":"vacuum","numbers":[],"elo_numbers":["1600A025M6"],"features":[]},
+{"name":"GAS 18V-12 MC Professional","category":"vacuum","numbers":["3601JK2000","3601JK20B0","3601JK2050"],"elo_numbers":["1600A025M6"],"features":[]},
+{"name":"GAS18V-110C","category":"vacuum","numbers":["3601JK2010"],"elo_numbers":["1600A025M6"],"features":[]},
+{"name":"GDS 18V-1000 C/1050 HC/1600 HC Professional / GDS18V-740C/770C/1180C","category":"impact_driver_optimus","numbers":[],"elo_numbers":["16072335LG"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS 18V-1600 HC Professional","category":"impact_driver_optimus","numbers":["3601JM1000","3601JM1050","3601JM10B0","3601JM1080","3601JM10E0"],"elo_numbers":["16072335LG"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]},
+{"name":"GDS18V-1180C","category":"impact_driver_optimus","numbers":["3601JM1010"],"elo_numbers":["16072335LG"],"features":["soft_start","work_light_brightness","work_light_afterglow","ui_brightness","ui_afterglow"]}
+];
+// END models
+</script>
+
+<script>
+"use strict";
+// To add a language, copy the "en" block, translate the values and add it to the
+// language selector. Keys and {placeholders} stay as they are.
+// BEGIN translations
+const TRANSLATIONS = {
+  en: {
+    "add": "Add device",
+    "language": "Language",
+    "troubleshooting": "Show all devices",
+    "devices": "Devices",
+    "connect": "Connect",
+    "refresh": "Refresh",
+    "identify": "Identify",
+    "disconnect": "Disconnect",
+    "remove": "Remove",
+    "autoRefresh": "auto refresh",
+    "frameLog": "Frame log",
+    "copy": "Copy",
+    "statusConnected": "connected",
+    "statusDisconnected": "disconnected",
+    "unnamedDevice": "Unnamed device",
+
+    "panel.device": "Device",
+    "panel.charger": "Charger",
+    "panel.tool": "Tool",
+    "panel.settings": "Settings",
+    "panel.dangerZone": "Danger zone",
+
+    "name": "Name",
+    "model": "Model",
+    "unknown": "Unknown",
+    "productNumber": "Product number",
+    "serialNumber": "Serial number",
+    "productionDate": "Production date",
+    "protocolVersion": "Protocol version",
+    "slot": "Slot",
+    "slotState": "State",
+    "unknownState": "Unknown ({value})",
+
+    "reading.battery_level": "Battery",
+    "reading.status": "Status",
+    "reading.locked": "Locked",
+    "reading.motor_runtime": "Motor runtime",
+    "reading.kickback_activations": "KickBack activations",
+    "reading.drop_control_activations": "Drop control activations",
+    "reading.restart_protection_activations": "Restart protection activations",
+    "reading.state_of_charge": "State of charge",
+    "reading.battery_temperature": "Battery temperature",
+    "reading.inserted_battery": "Battery",
+    "reading.derating": "Current reduced",
+    "reading.slot_error": "Errors",
+    "reading.health_status": "Health measurement",
+
+    "yes": "Yes",
+    "no": "No",
+    "none": "None",
+    "noBattery": "No battery",
+    "health.ready": "Ready",
+    "health.available": "Available",
+    "health.unavailable": "Not available",
+
+    "setting.charging_mode": "Charging mode",
+    "setting.default_charging_mode": "Default charging mode",
+    "setting.charge_complete_tone": "Charge complete tone",
+    "setting.kickback_level": "KickBack control level",
+    "setting.soft_start": "Soft start",
+    "setting.e_clutch": "Electronic clutch",
+    "setting.work_light_brightness": "Work light",
+    "setting.work_light_afterglow": "Work light afterglow (s)",
+    "setting.ui_brightness": "Display brightness",
+    "setting.ui_afterglow": "Display afterglow (s)",
+    "setting.led_afterglow": "LED afterglow (s)",
+    "setting.motor_lock": "Motor lock",
+    "enabled": "Enabled",
+    "levelPercent": "Level in %",
+
+    "mode.standard": "Standard",
+    "mode.power_boost": "PowerBoost",
+    "mode.long_life": "Long life",
+    "mode.storage": "Storage",
+    "mode.flight": "Flight mode",
+    "mode.slower_power_boost": "Slower PowerBoost",
+
+    "state.not_used": "Not used",
+    "state.stand_by": "Standby",
+    "state.cool_down": "Cooling down",
+    "state.warm_up": "Warming up",
+    "state.charging": "Charging",
+    "state.charging_mode_complete": "Mode complete",
+    "state.full": "Full",
+    "state.error": "Error",
+
+    "flag.battery_defect": "battery defect",
+    "flag.charger_defect": "charger defect",
+    "flag.charger_overheated": "charger overheated",
+    "flag.battery_too_cold": "battery too cold",
+    "flag.battery_overheated": "battery overheated",
+    "flag.battery_deep_discharged": "battery deeply discharged",
+    "flag.battery_charge_too_high": "battery charge too high",
+    "flag.standby": "standby",
+    "flag.running": "running",
+    "flag.failure": "failure",
+    "flag.motor_overheated_alert": "motor overheated (alert)",
+    "flag.battery_overheated_warning": "battery hot (warning)",
+    "flag.electronics_overheated_warning": "electronics hot (warning)",
+    "flag.kickback_control_activated": "KickBack control activated",
+    "flag.battery_low_warning": "battery low (warning)",
+    "flag.motor_overheated_warning": "motor hot (warning)",
+    "flag.battery_overheated_alert": "battery overheated (alert)",
+    "flag.electronics_overheated_alert": "electronics overheated (alert)",
+    "flag.drop_control_activated": "drop control activated",
+    "flag.restart_protection_activated": "restart protection activated",
+    "flag.battery_low_alert": "battery empty (alert)",
+
+    "pin": "PIN",
+    "unlock": "Unlock",
+    "unlockWithPin": "Unlock with PIN",
+    "factoryReset": "Factory reset",
+    "restoreAll": "Restore all settings",
+
+    "confirm.dangerous": "{device}: change \"{label}\"? This can make the tool unusable.",
+    "confirm.reset": "{device}: restore factory settings? This cannot be undone.",
+    "confirm.pin": "{device}: send this PIN to the tool?",
+
+    "message.connecting": "Connecting…",
+    "message.reading": "Reading device information…",
+    "message.looking": "Looking for available settings…",
+    "message.connected": "Connected.",
+    "message.disconnected": "Disconnected.",
+    "message.deviceDisconnected": "The device disconnected.",
+    "message.writing": "Writing: {label}…",
+    "message.saved": "{label}: saved.",
+    "message.identifyRequested": "Identify requested.",
+    "message.resetRequested": "Factory reset requested.",
+    "message.stillLocked": "The tool is still locked.",
+    "message.unlocked": "Tool unlocked.",
+
+    "error.noWebBluetooth": "This browser does not support Web Bluetooth. Use Chrome or Edge.",
+    "error.noCharacteristic": "This device does not offer a supported command characteristic.",
+    "error.disconnected": "Disconnected.",
+    "error.noReply": "No reply from the device.",
+    "error.rejected": "{label}: the device did not accept the new value.",
+    "error.pinDigits": "Enter a 4 digit PIN.",
+
+    "automatic": "automatic",
+    "noProblems": "no problems",
+    "modelNotReported": "not reported by this module",
+    "softwareVersion": "Software version",
+    "hardwareVersion": "Hardware version",
+    "bootloaderVersion": "Bootloader version",
+    "reading.speed_level_count": "Speed levels",
+    "reading.speed_rpm": "Speed per level (rpm)",
+    "source.powertrain": "motor",
+    "source.battery": "battery",
+    "source.mcu": "tool",
+    "error.refused": "The device refused the request.",
+    "event.warning": "warning",
+    "event.error": "error",
+    "event.fatal": "serious failure",
+    "event.electronics_temperature_warning": "electronics getting hot",
+    "event.electronics_temperature_error": "electronics overheated",
+    "event.electronics_temperature_fatal": "electronics critically hot",
+    "event.motor_temperature_warning": "motor getting hot",
+    "event.motor_temperature_error": "motor overheated",
+    "event.motor_temperature_fatal": "motor critically hot",
+    "event.temperature_warning": "getting hot",
+    "event.temperature_error": "overheated",
+    "event.temperature_fatal": "critically hot",
+    "event.charge_warning": "charge low",
+    "event.charge_error": "empty",
+    "event.eco_mode_warning": "eco mode warning",
+    "event.eco_mode_error": "eco mode error",
+    "event.spindle_warning": "spindle warning",
+    "event.spindle_error": "spindle error",
+    "event.spindle_cleaning_due": "spindle cleaning due",
+    "event.spindle_replacement_due": "spindle replacement due",
+    "event.motor_runtime_pre_warning": "motor service soon",
+    "event.motor_runtime_warning": "motor service due",
+    "event.undervoltage_error": "undervoltage",
+    "event.cycle_duration_error": "running time per cycle exceeded",
+    "event.service_reminder_first": "service reminder",
+    "event.service_reminder_second": "service overdue",
+    "event.kickback_error": "kickback control triggered",
+    "event.restart_protection_error": "restart protection triggered",
+    "event.drop_detection_error": "drop detected",
+    "event.free_fall_error": "free fall detected",
+    "event.acceleration_sensor_fatal": "acceleration sensor failure",
+    "event.airflow_warning": "airflow warning",
+
+    "module": "Bluetooth module",
+    "identity": "Device identifier",
+    "panel.speeds": "Speed levels",
+    "panel.statistics": "Statistics",
+    "reading.switch_cycles": "Times switched on",
+    "applySpeeds": "Apply speeds",
+    "speedRange": "Allowed: {min} to {max} rpm, in steps of 100, not decreasing.",
+    "readAgain": "Read again",
+    "confirm.speeds": "{device}: change the speed settings? This changes how the tool runs.",
+    "error.speeds": "Speeds must be multiples of 100 from {min} to {max} and must not decrease.",
+    "error.ambiguous": "The tool gave different answers, so the value is unknown.",
+    "authorized": "May change protected settings",
+    "authorize": "Authorize",
+    "confirm.authorize": "{device}: register this browser on the tool? You then have to press a button on the tool. A factory reset of the tool removes it.",
+    "message.pressButton": "Press a button on the tool's panel within 10 seconds.",
+    "message.authorized": "Authorized.",
+    "error.notAuthorized": "The tool did not grant access. Was a button pressed in time?",
+    "error.notPermitted": "The tool does not permit this change. Authorize first.",
+    "reading.cut_offs_heat": "Shutdowns: battery or electronics overheated",
+    "reading.cut_offs_motor": "Shutdowns: motor overheated",
+    "reading.cut_offs_other": "Shutdowns: cause unknown",
+    "reading.power_reductions_heat": "Power reduced: battery or electronics hot",
+    "applyCount": "Apply number",
+    "message.writingSpeeds": "Writing speeds… If the tool asks, press a button on its panel.",
+    "setting.speed_level_count": "Speed levels",
+    "setting.speed_rpm": "Speed per level",
+    "gear": "Level {number}",
+    "uncertain": "uncertain",
+    "reading.power_ranges": "Motor time by load (1 light to 8 heavy)",
+    "reading.power_reductions_motor": "Power reduced: overload",
+    "statisticsNote": "Values marked uncertain were inferred by reverse engineering and are not confirmed. In brackets: the two halves of a counter.",
+    "lockState": "PIN lock",
+    "lock.locked": "locked",
+    "lock.unlocked": "not locked, no PIN needed",
+    "panel.diagnostics": "Diagnostics",
+    "panel.favorite": "Favourite mode",
+    "diagnosticsNote": "Reads all data in raw form for diagnostic purposes.",
+    "collect": "Read everything",
+    "message.collecting": "Reading {done} of {total}…",
+    "message.collected": "Diagnostics ready.",
+    "message.copied": "Copied to the clipboard.",
+    "error.copy": "Could not copy; select the text yourself.",
+    "favoriteNote": "Used while “Favourite” is selected on the tool. Changing may need authorization and a button press on the tool.",
+    "setting.favorite_forward": "Drilling, forward",
+    "setting.favorite_reverse": "Drilling, reverse",
+    "setting.favorite_chiseling": "Chiselling",
+    "setting.favorite_kickback": "KickBack Control",
+    "setting.favorite_idle_soft_start": "Chiselling: soft start when idling",
+    "performance": "power",
+    "rampUp": "ramp-up",
+    "kickbackEarly": "react earlier",
+    "apply": "Apply",
+    "confirm.favorite": "{device}: change the favourite mode?",
+    "confirm.kickbackOff": "{device}: switch KickBack Control OFF? The tool will no longer stop when the bit jams.",
+    "message.writingFavorite": "Writing {label}… If the tool asks, press a button on its panel.",
+    "staleNote": "Not connected: the values below are the last ones read.",
+    "reading.mode_times": "Motor time by mode",
+    "toolMode.auto": "auto",
+    "toolMode.favorite": "favourite",
+    "toolMode.soft": "soft",
+    "reading.run_lengths": "Runs by duration (1 short to 6 long)",
+    "message.refreshed": "Refreshed at {time}.",
+    "reading.powered_time": "Electronics powered for",
+    "reading.gear_ratio": "Gear ratio (motor : tool)",
+    "runLengthsNote": "Exact limits are unknown. Seen on a GBH 18V-34 CF: 2 = 2–4 s, 3 = about 8 s, 4 = about 20 s, 5 = about 40 s.",
+    "toolMode.normal": "normal",
+    "toolMode.eco": "eco",
+  },
+
+  de: {
+    "add": "Gerät hinzufügen",
+    "language": "Sprache",
+    "troubleshooting": "Alle Geräte anzeigen",
+    "devices": "Geräte",
+    "connect": "Verbinden",
+    "refresh": "Aktualisieren",
+    "identify": "Identifizieren",
+    "disconnect": "Trennen",
+    "remove": "Entfernen",
+    "autoRefresh": "automatisch aktualisieren",
+    "frameLog": "Datenprotokoll",
+    "copy": "Kopieren",
+    "statusConnected": "verbunden",
+    "statusDisconnected": "getrennt",
+    "unnamedDevice": "Unbenanntes Gerät",
+
+    "panel.device": "Gerät",
+    "panel.charger": "Ladegerät",
+    "panel.tool": "Elektrowerkzeug",
+    "panel.settings": "Einstellungen",
+    "panel.dangerZone": "Gefahrenbereich",
+
+    "name": "Name",
+    "model": "Modell",
+    "unknown": "Unbekannt",
+    "productNumber": "Sachnummer",
+    "serialNumber": "Seriennummer",
+    "productionDate": "Herstelldatum",
+    "protocolVersion": "Protokollversion",
+    "slot": "Ladeschacht",
+    "slotState": "Zustand",
+    "unknownState": "Unbekannt ({value})",
+
+    "reading.battery_level": "Akku",
+    "reading.status": "Status",
+    "reading.locked": "Gesperrt",
+    "reading.motor_runtime": "Motorlaufzeit",
+    "reading.kickback_activations": "KickBack-Auslösungen",
+    "reading.drop_control_activations": "Drop-Control-Auslösungen",
+    "reading.restart_protection_activations": "Wiederanlaufschutz-Auslösungen",
+    "reading.state_of_charge": "Ladestand",
+    "reading.battery_temperature": "Akkutemperatur",
+    "reading.inserted_battery": "Akku",
+    "reading.derating": "Ladestrom reduziert",
+    "reading.slot_error": "Fehler",
+    "reading.health_status": "Zustandsmessung",
+
+    "yes": "Ja",
+    "no": "Nein",
+    "none": "Keine",
+    "noBattery": "Kein Akku",
+    "health.ready": "Fertig",
+    "health.available": "Verfügbar",
+    "health.unavailable": "Nicht verfügbar",
+
+    "setting.charging_mode": "Lademodus",
+    "setting.default_charging_mode": "Standard-Lademodus",
+    "setting.charge_complete_tone": "Signalton bei Ladeende",
+    "setting.kickback_level": "Stufe der KickBack Control",
+    "setting.soft_start": "Sanftanlauf",
+    "setting.e_clutch": "Elektronische Kupplung",
+    "setting.work_light_brightness": "Arbeitslicht",
+    "setting.work_light_afterglow": "Nachleuchten des Arbeitslichts (s)",
+    "setting.ui_brightness": "Anzeigehelligkeit",
+    "setting.ui_afterglow": "Nachleuchten der Anzeige (s)",
+    "setting.led_afterglow": "Nachleuchten der LED (s)",
+    "setting.motor_lock": "Motorsperre",
+    "enabled": "Eingeschaltet",
+    "levelPercent": "Stärke in %",
+
+    "mode.standard": "Standard",
+    "mode.power_boost": "PowerBoost",
+    "mode.long_life": "Akkuschonend (Long Life)",
+    "mode.storage": "Lagerung",
+    "mode.flight": "Flugmodus",
+    "mode.slower_power_boost": "Sanfter PowerBoost",
+
+    "state.not_used": "Nicht belegt",
+    "state.stand_by": "Bereitschaft",
+    "state.cool_down": "Akku kühlt ab",
+    "state.warm_up": "Akku wärmt auf",
+    "state.charging": "Lädt",
+    "state.charging_mode_complete": "Modus abgeschlossen",
+    "state.full": "Voll",
+    "state.error": "Fehler",
+
+    "flag.battery_defect": "Akku defekt",
+    "flag.charger_defect": "Ladegerät defekt",
+    "flag.charger_overheated": "Ladegerät überhitzt",
+    "flag.battery_too_cold": "Akku zu kalt",
+    "flag.battery_overheated": "Akku überhitzt",
+    "flag.battery_deep_discharged": "Akku tiefentladen",
+    "flag.battery_charge_too_high": "Ladestand zu hoch",
+    "flag.standby": "Bereitschaft",
+    "flag.running": "läuft",
+    "flag.failure": "Störung",
+    "flag.motor_overheated_alert": "Motor überhitzt (Alarm)",
+    "flag.battery_overheated_warning": "Akku heiß (Warnung)",
+    "flag.electronics_overheated_warning": "Elektronik heiß (Warnung)",
+    "flag.kickback_control_activated": "KickBack Control ausgelöst",
+    "flag.battery_low_warning": "Akku schwach (Warnung)",
+    "flag.motor_overheated_warning": "Motor heiß (Warnung)",
+    "flag.battery_overheated_alert": "Akku überhitzt (Alarm)",
+    "flag.electronics_overheated_alert": "Elektronik überhitzt (Alarm)",
+    "flag.drop_control_activated": "Drop Control ausgelöst",
+    "flag.restart_protection_activated": "Wiederanlaufschutz ausgelöst",
+    "flag.battery_low_alert": "Akku leer (Alarm)",
+
+    "pin": "PIN",
+    "unlock": "Entsperren",
+    "unlockWithPin": "Mit PIN entsperren",
+    "factoryReset": "Werksreset",
+    "restoreAll": "Werkseinstellungen wiederherstellen",
+
+    "confirm.dangerous": "{device}: „{label}“ ändern? Das Elektrowerkzeug kann dadurch unbrauchbar werden.",
+    "confirm.reset": "{device}: Werkseinstellungen wiederherstellen? Dies kann nicht rückgängig gemacht werden.",
+    "confirm.pin": "{device}: diese PIN an das Elektrowerkzeug senden?",
+
+    "message.connecting": "Verbindung wird hergestellt…",
+    "message.reading": "Geräteinformationen werden gelesen…",
+    "message.looking": "Verfügbare Einstellungen werden gesucht…",
+    "message.connected": "Verbunden.",
+    "message.disconnected": "Getrennt.",
+    "message.deviceDisconnected": "Das Gerät hat die Verbindung getrennt.",
+    "message.writing": "Wird gespeichert: {label}…",
+    "message.saved": "{label}: gespeichert.",
+    "message.identifyRequested": "Identifizierung angefordert.",
+    "message.resetRequested": "Zurücksetzen angefordert.",
+    "message.stillLocked": "Das Elektrowerkzeug ist weiterhin gesperrt.",
+    "message.unlocked": "Elektrowerkzeug entsperrt.",
+
+    "error.noWebBluetooth": "Dieser Browser unterstützt Web Bluetooth nicht. Verwenden Sie Chrome oder Edge.",
+    "error.noCharacteristic": "Dieses Gerät bietet keine unterstützte Befehls-Charakteristik.",
+    "error.disconnected": "Verbindung getrennt.",
+    "error.noReply": "Keine Antwort vom Gerät.",
+    "error.rejected": "{label}: Das Gerät hat den neuen Wert nicht übernommen.",
+    "error.pinDigits": "Geben Sie eine 4-stellige PIN ein.",
+
+    "automatic": "automatisch",
+    "noProblems": "keine Probleme",
+    "modelNotReported": "wird von diesem Modul nicht gemeldet",
+    "softwareVersion": "Softwareversion",
+    "hardwareVersion": "Hardwareversion",
+    "bootloaderVersion": "Bootloader-Version",
+    "reading.speed_level_count": "Drehzahlstufen",
+    "reading.speed_rpm": "Drehzahl je Stufe (U/min)",
+    "source.powertrain": "Antrieb",
+    "source.battery": "Akku",
+    "source.mcu": "Werkzeug",
+    "error.refused": "Das Gerät hat die Anfrage abgelehnt.",
+    "event.warning": "Warnung",
+    "event.error": "Fehler",
+    "event.fatal": "schwerer Fehler",
+    "event.electronics_temperature_warning": "Elektronik wird heiß",
+    "event.electronics_temperature_error": "Elektronik überhitzt",
+    "event.electronics_temperature_fatal": "Elektronik kritisch heiß",
+    "event.motor_temperature_warning": "Motor wird heiß",
+    "event.motor_temperature_error": "Motor überhitzt",
+    "event.motor_temperature_fatal": "Motor kritisch heiß",
+    "event.temperature_warning": "wird heiß",
+    "event.temperature_error": "überhitzt",
+    "event.temperature_fatal": "kritisch heiß",
+    "event.charge_warning": "Ladestand niedrig",
+    "event.charge_error": "leer",
+    "event.eco_mode_warning": "Warnung Eco-Modus",
+    "event.eco_mode_error": "Fehler Eco-Modus",
+    "event.spindle_warning": "Warnung Spindel",
+    "event.spindle_error": "Fehler Spindel",
+    "event.spindle_cleaning_due": "Spindelreinigung fällig",
+    "event.spindle_replacement_due": "Spindelwechsel fällig",
+    "event.motor_runtime_pre_warning": "Motorwartung bald fällig",
+    "event.motor_runtime_warning": "Motorwartung fällig",
+    "event.undervoltage_error": "Unterspannung",
+    "event.cycle_duration_error": "Zyklusdauer überschritten",
+    "event.service_reminder_first": "Serviceerinnerung",
+    "event.service_reminder_second": "Service überfällig",
+    "event.kickback_error": "Rückschlagschutz ausgelöst",
+    "event.restart_protection_error": "Wiederanlaufschutz ausgelöst",
+    "event.drop_detection_error": "Sturz erkannt",
+    "event.free_fall_error": "freier Fall erkannt",
+    "event.acceleration_sensor_fatal": "Beschleunigungssensor defekt",
+    "event.airflow_warning": "Warnung Luftstrom",
+
+    "module": "Bluetooth-Modul",
+    "identity": "Gerätekennung",
+    "panel.speeds": "Drehzahlstufen",
+    "panel.statistics": "Statistik",
+    "reading.switch_cycles": "Einschaltvorgänge",
+    "applySpeeds": "Drehzahlen übernehmen",
+    "speedRange": "Erlaubt: {min} bis {max} U/min in 100er-Schritten, nicht abfallend.",
+    "readAgain": "Neu lesen",
+    "confirm.speeds": "{device}: Drehzahleinstellungen ändern? Das ändert das Verhalten des Werkzeugs.",
+    "error.speeds": "Drehzahlen müssen Vielfache von 100 zwischen {min} und {max} sein und dürfen nicht abfallen.",
+    "error.ambiguous": "Das Werkzeug hat widersprüchlich geantwortet, der Wert ist unbekannt.",
+    "authorized": "Darf geschützte Einstellungen ändern",
+    "authorize": "Autorisieren",
+    "confirm.authorize": "{device}: diesen Browser am Werkzeug registrieren? Danach muss eine Taste am Werkzeug gedrückt werden. Ein Werksreset entfernt die Registrierung.",
+    "message.pressButton": "Drücken Sie innerhalb von 10 Sekunden eine Taste am Bedienfeld des Werkzeugs.",
+    "message.authorized": "Autorisiert.",
+    "error.notAuthorized": "Das Werkzeug hat den Zugriff nicht gewährt. Wurde rechtzeitig eine Taste gedrückt?",
+    "error.notPermitted": "Das Werkzeug erlaubt diese Änderung nicht. Zuerst autorisieren.",
+    "reading.cut_offs_heat": "Abschaltungen: Akku oder Elektronik überhitzt",
+    "reading.cut_offs_motor": "Abschaltungen: Motor überhitzt",
+    "reading.cut_offs_other": "Abschaltungen: Ursache unbekannt",
+    "reading.power_reductions_heat": "Leistung gedrosselt: Akku oder Elektronik heiß",
+    "applyCount": "Anzahl übernehmen",
+    "message.writingSpeeds": "Drehzahlen werden geschrieben… Falls das Werkzeug fragt, eine Taste am Bedienfeld drücken.",
+    "setting.speed_level_count": "Drehzahlstufen",
+    "setting.speed_rpm": "Drehzahl je Stufe",
+    "gear": "Stufe {number}",
+    "uncertain": "unsicher",
+    "reading.power_ranges": "Motorlaufzeit nach Belastung (1 leicht bis 8 schwer)",
+    "reading.power_reductions_motor": "Leistung gedrosselt: Überlastung",
+    "statisticsNote": "Als unsicher markierte Werte wurden durch Reverse Engineering abgeleitet und sind nicht bestätigt. In Klammern: die beiden Hälften eines Zählers.",
+    "lockState": "PIN-Sperre",
+    "lock.locked": "gesperrt",
+    "lock.unlocked": "nicht gesperrt, keine PIN nötig",
+    "panel.diagnostics": "Diagnose",
+    "panel.favorite": "Favoritenmodus",
+    "diagnosticsNote": "Auslesen aller Daten in Rohform zu Diagnosezwecken.",
+    "collect": "Alles auslesen",
+    "message.collecting": "Lese {done} von {total}…",
+    "message.collected": "Diagnose fertig.",
+    "message.copied": "In die Zwischenablage kopiert.",
+    "error.copy": "Kopieren fehlgeschlagen; Text selbst markieren.",
+    "favoriteNote": "Gilt, solange am Werkzeug „Favorit“ gewählt ist. Ändern kann eine Autorisierung und einen Tastendruck am Werkzeug erfordern.",
+    "setting.favorite_forward": "Bohren, Rechtslauf",
+    "setting.favorite_reverse": "Bohren, Linkslauf",
+    "setting.favorite_chiseling": "Meißeln",
+    "setting.favorite_kickback": "KickBack Control",
+    "setting.favorite_idle_soft_start": "Meißeln: Sanftanlauf im Leerlauf",
+    "performance": "Leistung",
+    "rampUp": "Anlauf",
+    "kickbackEarly": "früher auslösen",
+    "apply": "Übernehmen",
+    "confirm.favorite": "{device}: Favoritenmodus ändern?",
+    "confirm.kickbackOff": "{device}: KickBack Control AUSschalten? Das Werkzeug stoppt dann nicht mehr, wenn der Bohrer klemmt.",
+    "message.writingFavorite": "{label} wird geschrieben… Falls das Werkzeug fragt, eine Taste am Bedienfeld drücken.",
+    "staleNote": "Nicht verbunden: Unten stehen die zuletzt gelesenen Werte.",
+    "reading.mode_times": "Motorlaufzeit nach Modus",
+    "toolMode.auto": "Auto",
+    "toolMode.favorite": "Favorit",
+    "toolMode.soft": "Soft",
+    "reading.run_lengths": "Einschaltungen nach Dauer (1 kurz bis 6 lang)",
+    "message.refreshed": "Aktualisiert um {time}.",
+    "reading.powered_time": "Elektronik eingeschaltet",
+    "reading.gear_ratio": "Übersetzung (Motor : Werkzeug)",
+    "runLengthsNote": "Genaue Grenzen sind unbekannt. An einem GBH 18V-34 CF beobachtet: 2 = 2–4 s, 3 = etwa 8 s, 4 = etwa 20 s, 5 = etwa 40 s.",
+    "toolMode.normal": "Normal",
+    "toolMode.eco": "Eco",
+  },
+
+  pl: {
+    "add": "Dodaj urządzenie",
+    "language": "Język",
+    "troubleshooting": "Pokaż wszystkie urządzenia",
+    "devices": "Urządzenia",
+    "connect": "Połącz",
+    "refresh": "Odśwież",
+    "identify": "Zidentyfikuj",
+    "disconnect": "Rozłącz",
+    "remove": "Usuń",
+    "autoRefresh": "odświeżaj automatycznie",
+    "frameLog": "Log ramek",
+    "copy": "Kopiuj",
+    "statusConnected": "połączone",
+    "statusDisconnected": "rozłączone",
+    "unnamedDevice": "Urządzenie bez nazwy",
+
+    "panel.device": "Urządzenie",
+    "panel.charger": "Ładowarka",
+    "panel.tool": "Elektronarzędzie",
+    "panel.settings": "Ustawienia",
+    "panel.dangerZone": "Operacje ryzykowne",
+
+    "name": "Nazwa",
+    "model": "Model",
+    "unknown": "Nieznany",
+    "productNumber": "Numer katalogowy",
+    "serialNumber": "Numer seryjny",
+    "productionDate": "Data produkcji",
+    "protocolVersion": "Wersja protokołu",
+    "slot": "Gniazdo",
+    "slotState": "Stan",
+    "unknownState": "Nieznany ({value})",
+
+    "reading.battery_level": "Akumulator",
+    "reading.status": "Status",
+    "reading.locked": "Zablokowane",
+    "reading.motor_runtime": "Czas pracy silnika",
+    "reading.kickback_activations": "Zadziałania KickBack",
+    "reading.drop_control_activations": "Zadziałania Drop Control",
+    "reading.restart_protection_activations": "Zadziałania ochrony przed ponownym rozruchem",
+    "reading.state_of_charge": "Poziom naładowania",
+    "reading.battery_temperature": "Temperatura akumulatora",
+    "reading.inserted_battery": "Akumulator",
+    "reading.derating": "Ograniczony prąd",
+    "reading.slot_error": "Błędy",
+    "reading.health_status": "Pomiar kondycji",
+
+    "yes": "Tak",
+    "no": "Nie",
+    "none": "Brak",
+    "noBattery": "Brak akumulatora",
+    "health.ready": "Gotowy",
+    "health.available": "Dostępny",
+    "health.unavailable": "Niedostępny",
+
+    "setting.charging_mode": "Tryb ładowania",
+    "setting.default_charging_mode": "Domyślny tryb ładowania",
+    "setting.charge_complete_tone": "Sygnał końca ładowania",
+    "setting.kickback_level": "Poziom KickBack Control",
+    "setting.soft_start": "Łagodny rozruch",
+    "setting.e_clutch": "Sprzęgło elektroniczne",
+    "setting.work_light_brightness": "Oświetlenie robocze",
+    "setting.work_light_afterglow": "Czas świecenia oświetlenia (s)",
+    "setting.ui_brightness": "Jasność wyświetlacza",
+    "setting.ui_afterglow": "Czas świecenia wyświetlacza (s)",
+    "setting.led_afterglow": "Czas świecenia diody LED (s)",
+    "setting.motor_lock": "Blokada silnika",
+    "enabled": "Włączone",
+    "levelPercent": "Poziom w %",
+
+    "mode.standard": "Standardowy",
+    "mode.power_boost": "PowerBoost",
+    "mode.long_life": "Ochrona żywotności",
+    "mode.storage": "Przechowywanie",
+    "mode.flight": "Transport lotniczy",
+    "mode.slower_power_boost": "Łagodny PowerBoost",
+
+    "state.not_used": "Nieużywane",
+    "state.stand_by": "Czuwanie",
+    "state.cool_down": "Chłodzenie akumulatora",
+    "state.warm_up": "Nagrzewanie akumulatora",
+    "state.charging": "Ładowanie",
+    "state.charging_mode_complete": "Tryb zakończony",
+    "state.full": "Naładowany",
+    "state.error": "Błąd",
+
+    "flag.battery_defect": "uszkodzony akumulator",
+    "flag.charger_defect": "uszkodzona ładowarka",
+    "flag.charger_overheated": "przegrzana ładowarka",
+    "flag.battery_too_cold": "akumulator za zimny",
+    "flag.battery_overheated": "przegrzany akumulator",
+    "flag.battery_deep_discharged": "akumulator głęboko rozładowany",
+    "flag.battery_charge_too_high": "zbyt wysoki poziom naładowania",
+    "flag.standby": "czuwanie",
+    "flag.running": "pracuje",
+    "flag.failure": "awaria",
+    "flag.motor_overheated_alert": "przegrzany silnik (alarm)",
+    "flag.battery_overheated_warning": "gorący akumulator (ostrzeżenie)",
+    "flag.electronics_overheated_warning": "gorąca elektronika (ostrzeżenie)",
+    "flag.kickback_control_activated": "zadziałał KickBack Control",
+    "flag.battery_low_warning": "słaby akumulator (ostrzeżenie)",
+    "flag.motor_overheated_warning": "gorący silnik (ostrzeżenie)",
+    "flag.battery_overheated_alert": "przegrzany akumulator (alarm)",
+    "flag.electronics_overheated_alert": "przegrzana elektronika (alarm)",
+    "flag.drop_control_activated": "zadziałał Drop Control",
+    "flag.restart_protection_activated": "zadziałała ochrona przed ponownym rozruchem",
+    "flag.battery_low_alert": "rozładowany akumulator (alarm)",
+
+    "pin": "PIN",
+    "unlock": "Odblokuj",
+    "unlockWithPin": "Odblokuj kodem PIN",
+    "factoryReset": "Reset fabryczny",
+    "restoreAll": "Przywróć wszystkie ustawienia",
+
+    "confirm.dangerous": "{device}: zmienić „{label}”? Może to unieruchomić elektronarzędzie.",
+    "confirm.reset": "{device}: przywrócić ustawienia fabryczne? Tej operacji nie można cofnąć.",
+    "confirm.pin": "{device}: wysłać ten PIN do elektronarzędzia?",
+
+    "message.connecting": "Łączenie…",
+    "message.reading": "Odczytywanie informacji o urządzeniu…",
+    "message.looking": "Wyszukiwanie dostępnych ustawień…",
+    "message.connected": "Połączono.",
+    "message.disconnected": "Rozłączono.",
+    "message.deviceDisconnected": "Urządzenie się rozłączyło.",
+    "message.writing": "Zapisywanie: {label}…",
+    "message.saved": "{label}: zapisano.",
+    "message.identifyRequested": "Wysłano żądanie identyfikacji.",
+    "message.resetRequested": "Wysłano żądanie resetu fabrycznego.",
+    "message.stillLocked": "Elektronarzędzie nadal jest zablokowane.",
+    "message.unlocked": "Elektronarzędzie odblokowane.",
+
+    "error.noWebBluetooth": "Ta przeglądarka nie obsługuje Web Bluetooth. Użyj Chrome lub Edge.",
+    "error.noCharacteristic": "To urządzenie nie udostępnia obsługiwanej charakterystyki poleceń.",
+    "error.disconnected": "Rozłączono.",
+    "error.noReply": "Brak odpowiedzi z urządzenia.",
+    "error.rejected": "{label}: urządzenie nie przyjęło nowej wartości.",
+    "error.pinDigits": "Wpisz 4-cyfrowy PIN.",
+
+    "automatic": "automatycznie",
+    "noProblems": "brak problemów",
+    "modelNotReported": "ten moduł go nie podaje",
+    "softwareVersion": "Wersja oprogramowania",
+    "hardwareVersion": "Wersja sprzętu",
+    "bootloaderVersion": "Wersja bootloadera",
+    "reading.speed_level_count": "Liczba biegów",
+    "reading.speed_rpm": "Obroty na biegach (obr./min)",
+    "source.powertrain": "napęd",
+    "source.battery": "akumulator",
+    "source.mcu": "narzędzie",
+    "error.refused": "Urządzenie odrzuciło żądanie.",
+    "event.warning": "ostrzeżenie",
+    "event.error": "błąd",
+    "event.fatal": "poważna awaria",
+    "event.electronics_temperature_warning": "elektronika się nagrzewa",
+    "event.electronics_temperature_error": "elektronika przegrzana",
+    "event.electronics_temperature_fatal": "krytyczna temperatura elektroniki",
+    "event.motor_temperature_warning": "silnik się nagrzewa",
+    "event.motor_temperature_error": "silnik przegrzany",
+    "event.motor_temperature_fatal": "krytyczna temperatura silnika",
+    "event.temperature_warning": "nagrzewa się",
+    "event.temperature_error": "przegrzany",
+    "event.temperature_fatal": "krytyczna temperatura",
+    "event.charge_warning": "niski poziom naładowania",
+    "event.charge_error": "rozładowany",
+    "event.eco_mode_warning": "ostrzeżenie trybu eko",
+    "event.eco_mode_error": "błąd trybu eko",
+    "event.spindle_warning": "ostrzeżenie wrzeciona",
+    "event.spindle_error": "błąd wrzeciona",
+    "event.spindle_cleaning_due": "czas wyczyścić wrzeciono",
+    "event.spindle_replacement_due": "czas wymienić wrzeciono",
+    "event.motor_runtime_pre_warning": "zbliża się serwis silnika",
+    "event.motor_runtime_warning": "czas na serwis silnika",
+    "event.undervoltage_error": "zbyt niskie napięcie",
+    "event.cycle_duration_error": "przekroczony czas cyklu",
+    "event.service_reminder_first": "przypomnienie o serwisie",
+    "event.service_reminder_second": "serwis po terminie",
+    "event.kickback_error": "zadziałała kontrola odrzutu",
+    "event.restart_protection_error": "zadziałała blokada ponownego rozruchu",
+    "event.drop_detection_error": "wykryto upadek",
+    "event.free_fall_error": "wykryto swobodny spadek",
+    "event.acceleration_sensor_fatal": "awaria czujnika przyspieszenia",
+    "event.airflow_warning": "ostrzeżenie o przepływie powietrza",
+
+    "module": "Moduł Bluetooth",
+    "identity": "Identyfikator urządzenia",
+    "panel.speeds": "Biegi",
+    "panel.statistics": "Statystyki",
+    "reading.switch_cycles": "Liczba włączeń",
+    "applySpeeds": "Zapisz obroty",
+    "speedRange": "Dozwolone: od {min} do {max} obr./min, co 100, niemalejąco.",
+    "readAgain": "Odczytaj ponownie",
+    "confirm.speeds": "{device}: zmienić ustawienia biegów? To zmienia sposób pracy narzędzia.",
+    "error.speeds": "Obroty muszą być wielokrotnością 100 z zakresu {min}–{max} i nie mogą maleć.",
+    "error.ambiguous": "Narzędzie dało sprzeczne odpowiedzi, więc wartość jest nieznana.",
+    "authorized": "Może zmieniać chronione ustawienia",
+    "authorize": "Autoryzuj",
+    "confirm.authorize": "{device}: zarejestrować tę przeglądarkę w narzędziu? Potem trzeba nacisnąć przycisk na narzędziu. Reset fabryczny usuwa rejestrację.",
+    "message.pressButton": "Naciśnij przycisk na panelu narzędzia w ciągu 10 sekund.",
+    "message.authorized": "Autoryzowano.",
+    "error.notAuthorized": "Narzędzie nie przyznało dostępu. Czy przycisk został naciśnięty na czas?",
+    "error.notPermitted": "Narzędzie nie pozwala na tę zmianę. Najpierw autoryzuj.",
+    "reading.cut_offs_heat": "Wyłączenia: przegrzany akumulator lub elektronika",
+    "reading.cut_offs_motor": "Wyłączenia: przegrzany silnik",
+    "reading.cut_offs_other": "Wyłączenia: przyczyna nieznana",
+    "reading.power_reductions_heat": "Ograniczenia mocy: gorący akumulator lub elektronika",
+    "applyCount": "Zapisz liczbę",
+    "message.writingSpeeds": "Zapisywanie obrotów… Jeśli narzędzie o to poprosi, naciśnij przycisk na panelu.",
+    "setting.speed_level_count": "Liczba biegów",
+    "setting.speed_rpm": "Obroty na biegach",
+    "gear": "Bieg {number}",
+    "uncertain": "niepewne",
+    "reading.power_ranges": "Czas pracy silnika wg obciążenia (1 lekkie – 8 ciężkie)",
+    "reading.power_reductions_motor": "Ograniczenia mocy: przeciążenie",
+    "statisticsNote": "Wartości oznaczone jako niepewne wynikają z inżynierii wstecznej i nie są potwierdzone. W nawiasie: dwie połówki licznika.",
+    "lockState": "Blokada PIN",
+    "lock.locked": "zablokowane",
+    "lock.unlocked": "niezablokowane, PIN niepotrzebny",
+    "panel.diagnostics": "Diagnostyka",
+    "panel.favorite": "Tryb ulubiony",
+    "diagnosticsNote": "Odczyt wszystkich danych w surowej postaci w celach diagnostycznych.",
+    "collect": "Odczytaj wszystko",
+    "message.collecting": "Odczyt {done} z {total}…",
+    "message.collected": "Diagnostyka gotowa.",
+    "message.copied": "Skopiowano do schowka.",
+    "error.copy": "Nie udało się skopiować; zaznacz tekst ręcznie.",
+    "favoriteNote": "Działa, gdy na narzędziu wybrany jest tryb „ulubiony”. Zmiana może wymagać autoryzacji i naciśnięcia przycisku na narzędziu.",
+    "setting.favorite_forward": "Wiercenie, obroty w prawo",
+    "setting.favorite_reverse": "Wiercenie, obroty w lewo",
+    "setting.favorite_chiseling": "Kucie",
+    "setting.favorite_kickback": "KickBack Control",
+    "setting.favorite_idle_soft_start": "Kucie: łagodny start na biegu jałowym",
+    "performance": "moc",
+    "rampUp": "rozbieg",
+    "kickbackEarly": "reaguj wcześniej",
+    "apply": "Zapisz",
+    "confirm.favorite": "{device}: zmienić tryb ulubiony?",
+    "confirm.kickbackOff": "{device}: WYŁĄCZYĆ KickBack Control? Narzędzie przestanie się zatrzymywać po zakleszczeniu wiertła.",
+    "message.writingFavorite": "Zapisywanie: {label}… Jeśli narzędzie o to poprosi, naciśnij przycisk na panelu.",
+    "staleNote": "Brak połączenia: poniżej ostatnio odczytane wartości.",
+    "reading.mode_times": "Czas pracy silnika wg trybu",
+    "toolMode.auto": "auto",
+    "toolMode.favorite": "ulubiony",
+    "toolMode.soft": "soft",
+    "reading.run_lengths": "Włączenia wg długości (1 krótkie – 6 długie)",
+    "message.refreshed": "Odświeżono o {time}.",
+    "reading.powered_time": "Czas włączonej elektroniki",
+    "reading.gear_ratio": "Przełożenie (silnik : narzędzie)",
+    "runLengthsNote": "Dokładne granice nie są znane. Zaobserwowano na GBH 18V-34 CF: 2 = 2–4 s, 3 = ok. 8 s, 4 = ok. 20 s, 5 = ok. 40 s.",
+    "toolMode.normal": "normalny",
+    "toolMode.eco": "eko",
+  },
+};
+// END translations
+</script>
+
+<script>
+"use strict";
+const REPLY_TIMEOUT_MS = 1000;
+const PROBE_TIMEOUT_MS = 700;
+// Frames get lost now and then, especially with a weak signal.
+const ATTEMPTS = 3;
+const GREETING_TIMEOUT_MS = 3000;
+// STP tools announce their status about once a second.
+const EVENT_TIMEOUT_MS = 3000;
+const SECOND_REPLY_WINDOW_MS = 400;
+// The tool waits ten seconds for one of its buttons to be pressed.
+const BUTTON_TIMEOUT_MS = 13000;
+const AUTO_REFRESH_MS = 5000;
+
+const hex = (bytes) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join(" ");
+const $ = (id) => document.getElementById(id);
+
+// --- Localization ----------------------------------------------------------
+
+const LANGUAGE_STORAGE_KEY = "language";
+
+function preferredLanguage() {
+  let stored = null;
+  try {
+    stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+  } catch {
+    // Storage may be blocked; fall back to the browser settings.
+  }
+  const wanted = [stored, ...navigator.languages].filter(Boolean);
+  const codes = wanted.map((code) => code.slice(0, 2).toLowerCase());
+  return codes.find((code) => code in TRANSLATIONS) ?? "en";
+}
+
+let language = preferredLanguage();
+
+/** Translate a key. Parameters given as functions are evaluated on every call. */
+function t(key, parameters = {}) {
+  const template = TRANSLATIONS[language][key] ?? TRANSLATIONS.en[key] ?? key;
+  return template.replace(/\{(\w+)\}/g, (placeholder, name) => {
+    const value = parameters[name];
+    if (value === undefined) return placeholder;
+    return String(typeof value === "function" ? value() : value);
+  });
+}
+
+/** Text that follows the selected language, for messages shown later. */
+const message = (key, parameters) => () => t(key, parameters);
+
+const decimal = (value) =>
+  value.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Keep a node up to date: `update` runs now and after every change of language. */
+function localized(node, update) {
+  node.localize = () => update(node);
+  node.dataset.localized = "";
+  node.localize();
+  return node;
+}
+
+const translated = (tag, key, properties = {}) =>
+  localized(element(tag, properties), (node) => { node.textContent = t(key); });
+
+function applyLanguage() {
+  document.documentElement.lang = language;
+  $("language").value = language;
+  for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll("[data-localized]")) node.localize();
+}
+
+function setLanguage(code) {
+  language = code;
+  try {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
+  } catch {
+    // The choice then only lasts until the page is reloaded.
+  }
+  applyLanguage();
+  render();
+}
+
+/** Failure with a translatable explanation. */
+class LocalizedError extends Error {
+  constructor(key, parameters) {
+    super(t(key, parameters));
+    this.describe = message(key, parameters);
+  }
+}
+
+class TimeoutError extends LocalizedError {}
+
+function logFrame(device, direction, bytes) {
+  const log = $("log");
+  const time = new Date().toLocaleTimeString("en-GB");
+  log.textContent = (log.textContent + `${time} [${device}] ${direction} ${hex(bytes)}\n`).slice(-20000);
+}
+
+// A GKT saw answers these twice with different values, so wait for a second reply.
+const AMBIGUOUS_MESSAGES = [STP.MessageId.WORK_LIGHT_BRIGHTNESS, STP.MessageId.WORK_LIGHT_AFTERGLOW];
+
+/** Connection to one device. Requests run one at a time. */
+class Connection {
+  /** "gcy" or "stp", known once the connection is open. */
+  protocol = null;
+  /** Name of the Bluetooth module, if it tells. */
+  module = null;
+  #greeted = null;
+  // Distinct answers to work light reads: a GKT saw gives two different ones.
+  #collected = new Set();
+  #characteristic = null;
+  #pending = null;
+  #queue = Promise.resolve();
+
+  constructor(device, label) {
+    this.device = device;
+    this.label = label;
+  }
+
+  async open() {
+    const server = await this.device.gatt.connect();
+    this.#characteristic = await this.#findCharacteristic(server);
+    this.#characteristic.addEventListener("characteristicvaluechanged", this.#onValue);
+    const greeting = new Promise((resolve) => { this.#greeted = resolve; });
+    await this.#characteristic.startNotifications();
+    if (this.protocol !== "stp") return;
+    this.module = await this.#readModuleName(server);
+    // The tool asks who connected and drops the link unless it gets an answer.
+    let timer;
+    await Promise.race([greeting,
+      new Promise((resolve) => { timer = setTimeout(resolve, GREETING_TIMEOUT_MS); })]);
+    clearTimeout(timer);
+    await this.#send(STP.greetingReply());
+  }
+
+  async #readModuleName(server) {
+    try {
+      const service = await server.getPrimaryService("device_information");
+      const characteristic = await service.getCharacteristic("model_number_string");
+      return new TextDecoder().decode(await characteristic.readValue());
+    } catch (error) {
+      console.warn("no device information", error);
+      return null;
+    }
+  }
+
+  async #findCharacteristic(server) {
+    const protocols = { gcy: GCY.CHARACTERISTIC_UUID, stp: STP.CHARACTERISTIC_UUID };
+    for (const service of await server.getPrimaryServices()) {
+      for (const [protocol, uuid] of Object.entries(protocols)) {
+        try {
+          const characteristic = await service.getCharacteristic(uuid);
+          this.protocol = protocol;
+          return characteristic;
+        } catch (error) {
+          if (error.name !== "NotFoundError") throw error;
+        }
+      }
+    }
+    throw new LocalizedError("error.noCharacteristic");
+  }
+
+  close() {
+    this.#characteristic?.removeEventListener("characteristicvaluechanged", this.#onValue);
+    this.#pending?.reject(new LocalizedError("error.disconnected"));
+    this.device.gatt.disconnect();
+  }
+
+  #onValue = (event) => {
+    const view = event.target.value;
+    const data = new Uint8Array(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength));
+    logFrame(this.label(), "RX", data);
+    if (this.protocol === "stp") this.#onStpFrame(data);
+    else if (data.length >= 4) {
+      const frame = GCY.parseFrame(data);
+      this.#waiting(`${frame.service}/${frame.objectId}`)?.resolve(frame);
+    }
+  };
+
+  #waiting(key) {
+    return this.#pending?.key === key ? this.#pending : null;
+  }
+
+  #onStpFrame(data) {
+    let frame;
+    try {
+      frame = STP.parseFrame(data);
+    } catch (error) {
+      console.warn("ignoring malformed frame", error);
+      return;
+    }
+    const { messageId, access, messageType, rejected, status } = frame;
+    if (messageId === STP.MessageId.ACCESS_TOKEN && !rejected) {
+      // Only a final verdict ends the wait for the button.
+      if (STP.decodeTokenReply(frame.payload).granted !== undefined) {
+        this.#waiting(`${messageId}`)?.resolve(frame);
+      }
+    } else if (rejected || messageType === STP.MessageType.ERROR) {
+      // A refused write must not fail the read that may be waiting by now.
+      // Counter requests carry their address in the key as well.
+      if (this.#pending?.key === `${messageId}`
+        || `${this.#pending?.key}/`.startsWith(`${messageId}/${access}/`)) {
+        const error = new LocalizedError(status === 2 ? "error.notPermitted" : "error.refused");
+        error.name = "RefusedError";
+        this.#pending.reject(error);
+      }
+    } else if (messageId === STP.MessageId.GREETING && messageType === STP.MessageType.REQUEST) {
+      this.#greeted?.();
+    } else if (messageType === STP.MessageType.RESPONSE || access === STP.Access.NOTIFY) {
+      let key = `${messageId}/${access}`;
+      if (access === STP.Access.READ) this.#collected.add(`${messageId}:${hex(frame.payload)}`);
+      // A late counter reply must not be taken for the next one.
+      if (messageId === STP.MessageId.DATA_LOG) key += `/${STP.decodeCounter(frame.payload).address}`;
+      this.#waiting(key)?.resolve(frame);
+    }
+  }
+
+  #enqueue(task) {
+    const result = this.#queue.then(task);
+    this.#queue = result.catch(() => {});
+    return result;
+  }
+
+  async #send(data) {
+    if (!this.device.gatt.connected) throw new LocalizedError("error.disconnected");
+    logFrame(this.label(), "TX", data);
+    await this.#characteristic.writeValueWithoutResponse(data);
+  }
+
+  /** Send `data` and wait for the reply matching `key`; `null` data only waits. */
+  async #request(data, key, timeout) {
+    let timer;
+    const reply = new Promise((resolve, reject) => {
+      this.#pending = { key, resolve, reject };
+      timer = setTimeout(() => reject(new TimeoutError("error.noReply")), timeout);
+    });
+    // The rejection is observed below; this prevents a warning if sending fails first.
+    reply.catch(() => {});
+    try {
+      if (data) await this.#send(data);
+      return await reply;
+    } finally {
+      clearTimeout(timer);
+      this.#pending = null;
+    }
+  }
+
+  #repeatedRequest(data, key, timeout, attempts = ATTEMPTS) {
+    return this.#enqueue(async () => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await this.#request(data, key, timeout);
+        } catch (error) {
+          // An STP tool may also refuse a read for a moment.
+          const repeatable = error instanceof TimeoutError || error.name === "RefusedError";
+          if (!repeatable || attempt === attempts) throw error;
+        }
+      }
+    });
+  }
+
+  /** A GCY read request; chargers need more patience than other devices. */
+  #gcyRequest(name, timeout) {
+    const { service, objectId } = GCY.COMMANDS[name];
+    const request = GCY.buildReadFrame(service, objectId);
+    // A charger with a battery inserted was seen to lose every second request,
+    // and its replies take up to a second.
+    const charger = service === GCY.COMMANDS.slot_states.service;
+    return [request, `${service}/${objectId}`,
+      charger ? Math.max(timeout, REPLY_TIMEOUT_MS) : timeout,
+      charger ? 2 * ATTEMPTS : ATTEMPTS];
+  }
+
+  async read(name, timeout = REPLY_TIMEOUT_MS) {
+    const frame = await this.#repeatedRequest(...this.#gcyRequest(name, timeout));
+    return GCY.decodeValue(name, frame.payload);
+  }
+
+  async stpRead(name, timeout = REPLY_TIMEOUT_MS) {
+    if (name === "status") {
+      const key = `${STP.MessageId.TOOL_STATUS}/${STP.Access.NOTIFY}`;
+      const event = await this.#enqueue(() => this.#request(null, key, EVENT_TIMEOUT_MS));
+      return STP.decodeStatus(event.payload);
+    }
+    const { messageId } = STP.VALUES[name];
+    const request = STP.buildFrame(messageId, STP.Access.READ, STP.MessageType.REQUEST,
+      STP.selectorPayload(name));
+    const ambiguous = AMBIGUOUS_MESSAGES.includes(messageId);
+    this.#collected.clear();
+    const frame = await this.#repeatedRequest(request, `${messageId}/${STP.Access.READ}`, timeout);
+    if (ambiguous) {
+      await new Promise((resolve) => setTimeout(resolve, SECOND_REPLY_WINDOW_MS));
+      const answers = [...this.#collected].filter((entry) => entry.startsWith(`${messageId}:`));
+      if (answers.length > 1) throw new LocalizedError("error.ambiguous");
+    }
+    if (!STP.matchesSelector(name, frame.payload)) throw new LocalizedError("error.noReply");
+    return STP.decodeValue(name, frame.payload);
+  }
+
+  /**
+   * Replies of a read as hex, for diagnostics: several if the device gives
+   * different ones, a short reason if it gives none.
+   */
+  async #rawRead(request, key, prefix, timeout = REPLY_TIMEOUT_MS, attempts = ATTEMPTS) {
+    this.#collected.clear();
+    try {
+      const frame = await this.#repeatedRequest(request, key, timeout, attempts);
+      if (!prefix) return hex(frame.payload);
+      await new Promise((resolve) => setTimeout(resolve, SECOND_REPLY_WINDOW_MS));
+      return [...this.#collected].filter((entry) => entry.startsWith(prefix))
+        .map((entry) => entry.slice(prefix.length)).join(" | ") || hex(frame.payload);
+    } catch (error) {
+      if (!this.device.gatt.connected) throw error;
+      return error.name === "RefusedError" ? "refused" : "no reply";
+    }
+  }
+
+  stpRawRead(messageId, payload = []) {
+    const request = STP.buildFrame(messageId, STP.Access.READ, STP.MessageType.REQUEST, payload);
+    const ambiguous = AMBIGUOUS_MESSAGES.includes(messageId);
+    return this.#rawRead(request, `${messageId}/${STP.Access.READ}`,
+      ambiguous ? `${messageId}:` : null);
+  }
+
+  gcyRawRead(name) {
+    const [request, key, timeout, attempts] = this.#gcyRequest(name, PROBE_TIMEOUT_MS);
+    return this.#rawRead(request, key, null, timeout, attempts);
+  }
+
+  /** A raw usage counter, `undefined` if the tool does not answer for the address. */
+  async stpCounter(address) {
+    const key = `${STP.MessageId.DATA_LOG}/${STP.Access.READ}/${address}`;
+    try {
+      const frame = await this.#repeatedRequest(STP.buildCounterFrame(address), key,
+        PROBE_TIMEOUT_MS);
+      return STP.decodeCounter(frame.payload).value;
+    } catch (error) {
+      if (!this.device.gatt.connected) throw error;
+      return undefined;
+    }
+  }
+
+  async stpAuthorized() {
+    const request = STP.buildFrame(STP.MessageId.PERMISSION, STP.Access.READ);
+    const frame = await this.#repeatedRequest(request,
+      `${STP.MessageId.PERMISSION}/${STP.Access.READ}`, REPLY_TIMEOUT_MS);
+    return frame.payload.length === 2 && frame.payload[1] === 1;
+  }
+
+  /** Register or present a token; returns the token to keep. */
+  async stpAuthorize(token, add) {
+    let reply;
+    try {
+      reply = await this.#enqueue(() => this.#request(STP.buildTokenFrame(token, add),
+        `${STP.MessageId.ACCESS_TOKEN}`, BUTTON_TIMEOUT_MS));
+    } catch (error) {
+      if (!this.device.gatt.connected) throw error;
+      throw new LocalizedError("error.notAuthorized");
+    }
+    const { granted, token: returned } = STP.decodeTokenReply(reply.payload);
+    if (!granted) throw new LocalizedError("error.notAuthorized");
+    return returned ?? token;
+  }
+
+  /** Usage counters, `null` if the tool provides none of the basic ones. */
+  async stpStatistics() {
+    const counters = {};
+    for (const address of STP.COUNTERS) {
+      const key = `${STP.MessageId.DATA_LOG}/${STP.Access.READ}/${address}`;
+      try {
+        const frame = await this.#repeatedRequest(STP.buildCounterFrame(address), key,
+          REPLY_TIMEOUT_MS);
+        counters[address] = STP.decodeCounter(frame.payload).value;
+      } catch (error) {
+        if (!this.device.gatt.connected) throw error;
+        if (address === 87 && !Object.keys(counters).length) return null;
+      }
+    }
+    let speeds;
+    try {
+      speeds = await this.stpRead("speed_rpm");
+    } catch (error) {
+      if (!this.device.gatt.connected) throw error;
+    }
+    // The raw counters help to find out what the uncertain ones mean.
+    return { ...STP.statistics(counters), gearRatio: STP.gearRatio(counters, speeds), raw: counters };
+  }
+
+  /** Sent once: the result cannot be read back, only a refusal is reported. */
+  stpFactoryReset() {
+    const key = `${STP.MessageId.TOOL_COMMAND}/${STP.Access.EXECUTE}`;
+    return this.#enqueue(async () => {
+      try {
+        await this.#request(STP.factoryResetFrame(), key, REPLY_TIMEOUT_MS);
+      } catch (error) {
+        if (!(error instanceof TimeoutError)) throw error;
+      }
+    });
+  }
+
+  /** Change an STP setting and verify it, repeating a write without effect. */
+  async stpWrite(name, value) {
+    const { messageId, encode } = STP.VALUES[name];
+    const request = STP.buildFrame(messageId, STP.Access.WRITE, STP.MessageType.REQUEST,
+      [...STP.selectorPayload(name), ...encode(value)]);
+    // Sending again would restart the wait for a button.
+    const { needsButton } = STP.VALUES[name];
+    const attempts = needsButton ? 1 : ATTEMPTS;
+    const timeout = needsButton ? BUTTON_TIMEOUT_MS : REPLY_TIMEOUT_MS;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      let refusal = null;
+      await this.#enqueue(async () => {
+        try {
+          await this.#request(request, `${messageId}/${STP.Access.WRITE}`, timeout);
+        } catch (error) {
+          // The read back below tells whether the write took effect.
+          if (error.name === "RefusedError") refusal = error;
+          else if (!(error instanceof TimeoutError)) throw error;
+        }
+      });
+      const actual = await this.stpRead(name);
+      // A light that is off may report any level.
+      if (value.enabled === false && actual.enabled === false) return;
+      if (JSON.stringify(actual) === JSON.stringify(value)) return;
+      if (refusal) throw refusal;
+    }
+    throw new LocalizedError("error.rejected", { label: message(`setting.${name}`) });
+  }
+
+  /** Read a value, `undefined` if the device does not answer or answers nonsense. */
+  async tryRead(name, timeout) {
+    try {
+      return await this.read(name, timeout);
+    } catch (error) {
+      if (!this.device.gatt.connected) throw error;
+      return undefined;
+    }
+  }
+
+  /**
+   * Write a value and verify it by reading it back. A setting that reads back
+   * unchanged is written again; dangerous commands are sent only once.
+   */
+  async write(name, value, slot) {
+    const command = GCY.COMMANDS[name];
+    const request = GCY.buildWriteFrame(name, value, slot);
+    if (!command.repliesToWrite) return this.#enqueue(() => this.#send(request));
+    const attempts = command.dangerous ? 1 : ATTEMPTS;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      await this.#enqueue(async () => {
+        try {
+          const key = `${command.service}/${command.objectId}`;
+          await this.#request(request, key, REPLY_TIMEOUT_MS);
+        } catch (error) {
+          // The read back below tells whether the write took effect.
+          if (!(error instanceof TimeoutError)) throw error;
+        }
+      });
+      let actual = await this.read(name);
+      if (command.perSlot) {
+        if (actual.slot !== slot) return;
+        actual = actual.value;
+      }
+      if (JSON.stringify(actual) === JSON.stringify(value)) return;
+    }
+    throw new LocalizedError("error.rejected", { label: message(`setting.${name}`) });
+  }
+}
+
+function element(tag, properties = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), properties);
+  node.append(...children);
+  return node;
+}
+
+let shownMessage = { describe: () => "", isError: false };
+
+/** Show a text, given as a function so that it can be translated again. */
+function showMessage(describe, isError = false) {
+  shownMessage = { describe, isError };
+  $("message").textContent = describe();
+  $("message").classList.toggle("error", isError);
+}
+
+/** Description of a failure; errors raised by the browser stay as they are. */
+const describeError = (error) => error.describe ?? (() => error.message);
+
+async function guarded(action, report = showMessage) {
+  try {
+    await action();
+  } catch (error) {
+    console.error(error);
+    report(describeError(error), true);
+  }
+}
+
+function panel(parent, titleKey, { danger = false } = {}) {
+  const heading = element("h2", {}, translated("span", titleKey));
+  const section = element("section", { className: danger ? "danger" : "" }, heading);
+  parent.append(section);
+  return section;
+}
+
+function row(section, labelKey, content) {
+  const line = element("div", { className: "row" },
+    translated("span", labelKey), element("span", {}, content));
+  section.append(line);
+  return line;
+}
+
+const yesNo = (value) => t(value ? "yes" : "no");
+const flagList = (names) =>
+  (names.length ? names.map((name) => t(`flag.${name}`)).join(", ") : t("none"));
+const duration = (seconds) => `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`;
+
+function describeBattery(battery) {
+  if (!battery) return t("noBattery");
+  const capacity = battery.capacityAh ? ` ${decimal(battery.capacityAh)} Ah` : "";
+  return `${battery.kind} ${battery.voltage.toLocaleString(language)} V${capacity}`;
+}
+
+function describeHealth(health) {
+  if (health.ready) return t("health.ready");
+  return t(health.available ? "health.available" : "health.unavailable");
+}
+
+/** Inputs for one part of the favourite mode: `node`, `show(value)` and `value()`. */
+function favoriteControl(name, initial, onEdit) {
+  const checkbox = (labelKey) => {
+    const input = element("input", { type: "checkbox" });
+    return [input, element("label", {}, input, " ", translated("span", labelKey))];
+  };
+  let control;
+  if (name === "favorite_kickback") {
+    const [enabled, enabledLabel] = checkbox("enabled");
+    const [early, earlyLabel] = checkbox("kickbackEarly");
+    const update = () => {
+      early.disabled = !enabled.checked;
+      if (!enabled.checked) early.checked = false;
+    };
+    enabled.addEventListener("change", update);
+    control = {
+      node: element("span", {}, enabledLabel, " ", earlyLabel),
+      show: (value) => { enabled.checked = value.enabled; early.checked = value.early; update(); },
+      value: () => ({ enabled: enabled.checked, early: early.checked }),
+    };
+  } else if (name === "favorite_idle_soft_start") {
+    const [input, label] = checkbox("enabled");
+    control = {
+      node: label,
+      show: (value) => { input.checked = value; },
+      value: () => input.checked,
+    };
+  } else {
+    // The current value is always selectable, even if the application does not offer it.
+    const select = (key, unit) => {
+      const numbers = [...new Set([...STP.FAVORITE_CHOICES[name][key], initial[key]])]
+        .sort((a, b) => a - b);
+      return element("select", {}, ...numbers.map(
+        (number) => element("option", { value: number }, `${number} ${unit}`)));
+    };
+    const performance = select("performance", "%");
+    const rampUp = select("rampUpMs", "ms");
+    control = {
+      node: element("span", {}, translated("span", "performance"), " ", performance, " ",
+        translated("span", "rampUp"), " ", rampUp),
+      show: (value) => {
+        performance.value = String(value.performance);
+        rampUp.value = String(value.rampUpMs);
+      },
+      value: () => ({ performance: Number(performance.value), rampUpMs: Number(rampUp.value) }),
+    };
+  }
+  control.node.addEventListener("change", onEdit);
+  control.show(initial);
+  return control;
+}
+
+// Command name and formatter; the label is the translation "reading.<name>".
+const READINGS = {
+  tool: [
+    ["battery_level", (value) => `${value} %`],
+    ["status", flagList],
+    ["locked", yesNo],
+    ["motor_runtime", duration],
+    ["kickback_activations", String],
+    ["drop_control_activations", String],
+    ["restart_protection_activations", String],
+  ],
+  slot: [
+    ["state_of_charge", (value) => `${value} %`],
+    ["battery_temperature", (value) => (value === null ? "—" : `${decimal(value)} °C`)],
+    ["inserted_battery", describeBattery],
+    ["derating", yesNo],
+    ["slot_error", flagList],
+    ["health_status", describeHealth],
+  ],
+};
+
+const modeOptions = Object.entries(GCY.CHARGING_MODES)
+  .map(([value, name]) => [Number(value), message(`mode.${name}`)]);
+const numberOptions = (...values) => values.map((value) => [value, () => String(value)]);
+
+// How each setting is edited; the label is the translation "setting.<name>".
+const SETTINGS = {
+  charging_mode: { options: modeOptions },
+  default_charging_mode: { options: modeOptions },
+  charge_complete_tone: { toggle: true },
+  kickback_level: { options: numberOptions(1, 2, 3) },
+  soft_start: { toggle: true },
+  e_clutch: { toggle: true },
+  work_light_brightness: { light: true },
+  work_light_afterglow: { range: [0, 99] },
+  ui_brightness: { light: true },
+  ui_afterglow: { range: [5, 99] },
+  led_afterglow: { range: [0, 99] },
+  motor_lock: { toggle: true },
+};
+
+const CHARGER_SETTINGS = ["charging_mode", "default_charging_mode", "charge_complete_tone"];
+// Dangerous settings are listed separately.
+const TOOL_SETTINGS = Object.keys(SETTINGS).filter(
+  (name) => !CHARGER_SETTINGS.includes(name) && !GCY.COMMANDS[name].dangerous);
+
+/** Create the control of a setting and return a function that displays a value. */
+function createControl(spec, onChange) {
+  if (spec.toggle) {
+    const input = element("input", { type: "checkbox" });
+    input.addEventListener("change", () => onChange(input.checked));
+    return { node: input, show: (value) => { input.checked = value; } };
+  }
+  if (spec.options) {
+    const select = element("select", {},
+      ...spec.options.map(([value, describe]) => localized(element("option", { value }),
+        (option) => { option.textContent = describe(); })));
+    select.addEventListener("change", () => onChange(Number(select.value)));
+    return { node: select, show: (value) => { select.value = String(value); } };
+  }
+  if (spec.range) {
+    const [min, max] = spec.range;
+    const input = element("input", { type: "number", min, max, step: 1 });
+    input.addEventListener("change", () => onChange(Number(input.value)));
+    return { node: input, show: (value) => { input.value = value; } };
+  }
+  const enabled = localized(element("input", { type: "checkbox" }),
+    (input) => { input.title = t("enabled"); });
+  const level = localized(element("input", { type: "number", min: 0, max: 100, step: 1 }),
+    (input) => { input.title = t("levelPercent"); });
+  const change = () => onChange({ enabled: enabled.checked, level: Number(level.value) });
+  enabled.addEventListener("change", change);
+  level.addEventListener("change", change);
+  return {
+    node: element("span", {}, enabled, " ", level, " %"),
+    show: (value) => { enabled.checked = value.enabled; level.value = value.level; },
+  };
+}
+
+// Parts of the favourite mode, and what else is worth dumping. Identity, serial and electronics numbers
+// are left out so that the text can be shared.
+const STP_DUMP_MESSAGES = [76, 84, 93, 94, 97, 98, 99, 104, 105, 106, 111, 114, 117, 120, 121, 122];
+const STP_FAVORITES = ["favorite_forward", "favorite_reverse", "favorite_chiseling",
+  "favorite_kickback", "favorite_idle_soft_start"];
+const STP_DUMP_COUNTERS = [...Array.from({ length: 121 }, (_, index) => 60 + index), 256, 257];
+const GCY_PRIVATE = ["serial_number", "elo_number"];
+
+/** Counters that differ from the previous dump of this device, which is replaced. */
+function counterChanges(deviceId, counters) {
+  const key = `counters:${deviceId}`;
+  let previous = null;
+  try {
+    previous = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify(counters));
+  } catch {
+    // Without storage there is nothing to compare with.
+  }
+  if (!previous) return ["(no previous dump)"];
+  const changes = Object.entries(counters).filter(([address, value]) => previous[address] !== value)
+    .map(([address, value]) => `${address}: ${previous[address] ?? "—"} -> ${value}`);
+  return changes.length ? changes : ["(none)"];
+}
+
+async function copyText(area) {
+  try {
+    await navigator.clipboard.writeText(area.value);
+  } catch {
+    area.select();
+    if (!document.execCommand("copy")) throw new LocalizedError("error.copy");
+  }
+}
+
+const panelStatuses = new WeakMap();
+
+/**
+ * Report function of a panel: the message appears inside it, where the person
+ * who clicked is looking. The line at the top is for the device as a whole.
+ */
+function statusOf(section) {
+  let report = panelStatuses.get(section);
+  if (report) return report;
+  let current = () => "";
+  const node = localized(element("p", { className: "status" }),
+    (line) => { line.textContent = current(); });
+  section.append(node);
+  report = (describe, isError = false) => {
+    current = describe;
+    node.classList.toggle("error", isError);
+    node.localize();
+  };
+  report.node = node;
+  panelStatuses.set(section, report);
+  return report;
+}
+
+/** Show on a button that its action is running, long enough to be noticed. */
+async function whileBusy(button, action) {
+  button.disabled = true;
+  button.classList.add("busy");
+  const shown = new Promise((resolve) => setTimeout(resolve, 400));
+  try {
+    await action();
+  } finally {
+    await shown;
+    button.classList.remove("busy");
+    button.disabled = false;
+  }
+}
+
+/** Everything shown for one connected device. */
+class Session {
+  slot = 1;
+  #refreshers = [];
+  #busy = false;
+
+  constructor(connection, entry) {
+    this.connection = connection;
+    this.entry = entry;
+  }
+
+  addPanel(title, options) {
+    return panel(this.entry.view, title, options);
+  }
+
+  /** Raw replies of everything readable, as text to copy. */
+  buildDiagnostics() {
+    const section = this.addPanel("panel.diagnostics");
+    const area = element("textarea", { readOnly: true, rows: 14, hidden: true });
+    const collect = translated("button", "collect");
+    const copy = translated("button", "copy");
+    copy.hidden = true;
+    copy.dataset.offline = "true";
+    const bar = element("progress", { hidden: true });
+    collect.addEventListener("click", () => guarded(() => whileBusy(collect, async () => {
+      bar.removeAttribute("value");
+      bar.hidden = false;
+      // The text of the previous run must not pass for the new one.
+      copy.disabled = true;
+      area.classList.add("outdated");
+      try {
+        const lines = await this.diagnose((done, total) => {
+          bar.max = total;
+          bar.value = done;
+          statusOf(section)(message("message.collecting", { done, total }));
+        });
+        area.value = lines.join("\n");
+        area.hidden = copy.hidden = false;
+        area.classList.remove("outdated");
+        statusOf(section)(message("message.collected"));
+      } finally {
+        bar.hidden = true;
+        copy.disabled = false;
+      }
+    }), statusOf(section)));
+    copy.addEventListener("click", () => guarded(async () => {
+      await copyText(area);
+      statusOf(section)(message("message.copied"));
+    }, statusOf(section)));
+    section.append(translated("p", "diagnosticsNote", { className: "note" }),
+      element("p", {}, collect, " ", copy), bar, area);
+    section.insertBefore(statusOf(section).node, area);
+  }
+
+  /** The diagnostics of a GCY device. */
+  async diagnose(progress) {
+    const names = Object.keys(GCY.COMMANDS).filter(
+      (name) => GCY.COMMANDS[name].readable && !GCY_PRIVATE.includes(name));
+    const lines = ["know-your-blue-tool diagnostics", new Date().toISOString(), "protocol: GCY",
+      `model: ${this.entry.model?.name ?? "unknown"}`, `slot: ${this.slot}`];
+    for (const [index, name] of names.entries()) {
+      progress(index + 1, names.length);
+      lines.push(`${name}: ${await this.connection.gcyRawRead(name)}`);
+    }
+    return lines;
+  }
+
+  async start() {
+    this.entry.report(message("message.reading"));
+    const info = this.addPanel("panel.device");
+    row(info, "name", this.connection.device.name ?? "—");
+
+    const bareNumber = await this.connection.tryRead("bare_number");
+    const eloNumber = await this.connection.tryRead("elo_number", PROBE_TIMEOUT_MS);
+    const model = GCY.findModel(MODELS, bareNumber ?? "") ?? GCY.findModel(MODELS, eloNumber ?? "");
+    this.entry.model = model;
+    row(info, "model", model?.name ?? translated("span", "unknown"));
+    if (bareNumber) row(info, "productNumber", bareNumber);
+    const serial = await this.connection.tryRead("serial_number", PROBE_TIMEOUT_MS);
+    if (serial) row(info, "serialNumber", serial);
+    const date = await this.connection.tryRead("production_date", PROBE_TIMEOUT_MS);
+    if (date) row(info, "productionDate", `${date.year}-${String(date.month).padStart(2, "0")}`);
+    const version = await this.connection.tryRead("used_protocol_version", PROBE_TIMEOUT_MS);
+    if (version) row(info, "protocolVersion", version);
+
+    this.entry.report(message("message.looking"));
+    const states = await this.connection.tryRead("slot_states");
+    const isCharger = model ? model.category === "charger" : states !== undefined;
+    if (isCharger) await this.#buildCharger(states);
+    else await this.#buildTool(model);
+    this.buildDiagnostics();
+    await this.#buildDangerZone(isCharger);
+    this.entry.report(message("message.connected"));
+  }
+
+  async refresh() {
+    if (this.#busy) return;
+    this.#busy = true;
+    try {
+      for (const refresh of this.#refreshers) await refresh();
+    } finally {
+      this.#busy = false;
+    }
+  }
+
+  /** Value of the selected slot, `undefined` if the device reports another one. */
+  async #readValue(name) {
+    const value = await this.connection.tryRead(name);
+    if (value === undefined || !GCY.COMMANDS[name].perSlot) return value;
+    return value.slot === this.slot ? value.value : undefined;
+  }
+
+  async #addReading(section, name, format) {
+    if ((await this.connection.tryRead(name, PROBE_TIMEOUT_MS)) === undefined) return;
+    let value;
+    const output = localized(element("span"), (node) => {
+      node.textContent = value === undefined ? "—" : format(value);
+    });
+    row(section, `reading.${name}`, output);
+    await this.addRefresher(async () => {
+      value = await this.#readValue(name);
+      output.localize();
+    });
+  }
+
+  async #addSetting(section, name) {
+    if ((await this.connection.tryRead(name, PROBE_TIMEOUT_MS)) === undefined) return;
+    const spec = SETTINGS[name];
+    const dangerous = GCY.COMMANDS[name].dangerous;
+    let control;
+    const refresh = async () => {
+      const value = await this.#readValue(name);
+      control.node.inert = value === undefined;
+      if (value !== undefined && !control.node.contains(document.activeElement)) control.show(value);
+    };
+    control = createControl(spec, (value) => guarded(async () => {
+      control.node.inert = true;
+      try {
+        const label = message(`setting.${name}`);
+        const question = () => t("confirm.dangerous", { device: this.entry.title, label });
+        if (dangerous && !confirm(question())) return;
+        statusOf(section)(message("message.writing", { label }));
+        const slot = GCY.COMMANDS[name].perSlot ? this.slot : undefined;
+        await this.connection.write(name, value, slot);
+        statusOf(section)(message("message.saved", { label }));
+      } finally {
+        control.node.blur();
+        document.activeElement?.blur();
+        await refresh();
+      }
+    }, statusOf(section)));
+    row(section, `setting.${name}`, control.node);
+    await this.addRefresher(refresh);
+  }
+
+  /** Remember how to update a row and fill it for the first time. */
+  async addRefresher(refresh) {
+    this.#refreshers.push(refresh);
+    await refresh();
+  }
+
+  async #buildCharger(states = []) {
+    const section = this.addPanel("panel.charger");
+    const slots = states.flatMap((state, index) => (state ? [index + 1] : []));
+    if (slots.length > 1) {
+      const select = element("select", {},
+        ...slots.map((slot) => element("option", { value: slot }, String(slot))));
+      select.addEventListener("change", () => {
+        this.slot = Number(select.value);
+        guarded(() => this.refresh(), this.entry.report);
+      });
+      row(section, "slot", select);
+    }
+    this.slot = slots[0] ?? 1;
+
+    let state;
+    const stateOutput = localized(element("span"), (node) => {
+      const name = GCY.SLOT_STATES[state];
+      if (state === undefined) node.textContent = "—";
+      else node.textContent = name ? t(`state.${name}`) : t("unknownState", { value: state });
+    });
+    row(section, "slotState", stateOutput);
+    const refreshState = async () => {
+      state = (await this.connection.tryRead("slot_states"))?.[this.slot - 1];
+      stateOutput.localize();
+    };
+    await this.addRefresher(refreshState);
+
+    for (const [name, format] of READINGS.slot) await this.#addReading(section, name, format);
+    for (const name of CHARGER_SETTINGS) await this.#addSetting(section, name);
+  }
+
+  async #buildTool(model) {
+    const readings = this.addPanel("panel.tool");
+    for (const [name, format] of READINGS.tool) await this.#addReading(readings, name, format);
+    const names = TOOL_SETTINGS.filter((name) => !model || model.features.includes(name));
+    if (!names.length) return;
+    const settings = this.addPanel("panel.settings");
+    for (const name of names) await this.#addSetting(settings, name);
+  }
+
+  async #buildDangerZone(isCharger) {
+    const section = this.addPanel("panel.dangerZone", { danger: true });
+    if (!isCharger) {
+      await this.#addSetting(section, "motor_lock");
+      if ((await this.connection.tryRead("locked", PROBE_TIMEOUT_MS)) !== undefined) {
+        await this.#addUnlock(section);
+      }
+    }
+    const reset = translated("button", "factoryReset");
+    reset.addEventListener("click", () => guarded(async () => {
+      if (!confirm(t("confirm.reset", { device: this.entry.title }))) return;
+      await this.connection.write("factory_reset", true);
+      statusOf(section)(message("message.resetRequested"));
+      await this.refresh();
+    }, statusOf(section)));
+    row(section, "restoreAll", reset);
+  }
+
+  /** The PIN only unlocks a locked tool, so it is not asked for otherwise. */
+  async #addUnlock(section) {
+    let locked;
+    const state = localized(element("span"), (node) => {
+      node.textContent = locked === undefined ? "—" : t(locked ? "lock.locked" : "lock.unlocked");
+    });
+    row(section, "lockState", state);
+    const input = localized(element("input", { type: "number", min: 0, max: 9999 }),
+      (node) => { node.placeholder = t("pin"); });
+    const button = translated("button", "unlock");
+    button.addEventListener("click", () => guarded(async () => {
+      if (!/^\d{4}$/.test(input.value)) throw new LocalizedError("error.pinDigits");
+      if (!confirm(t("confirm.pin", { device: this.entry.title }))) return;
+      await this.connection.write("unlock_pin", Number(input.value));
+      const locked = await this.connection.read("locked");
+      input.value = "";
+      await this.refresh();
+      statusOf(section)(message(locked ? "message.stillLocked" : "message.unlocked"), locked);
+    }, statusOf(section)));
+    const unlock = row(section, "unlockWithPin", element("span", {}, input, " ", button));
+    await this.addRefresher(async () => {
+      locked = await this.connection.tryRead("locked");
+      state.localize();
+      unlock.hidden = locked !== true;
+    });
+  }
+}
+
+function describeEvents(status) {
+  const problems = Object.entries(status).flatMap(([source, names]) => names
+    .filter((name) => name !== "ok")
+    .map((name) => {
+      const text = name.startsWith("unknown_") ? name : t(`event.${name}`);
+      return `${t(`source.${source}`)}: ${text}`;
+    }));
+  return problems.length ? problems.join(", ") : t("noProblems");
+}
+
+const STP_READINGS = [
+  ["battery_level", (value) => `${value} %`],
+  ["status", describeEvents],
+];
+
+/** Brightness is either automatic or a percentage. */
+function createBrightnessControl(onChange) {
+  const automatic = element("input", { type: "checkbox" });
+  const level = localized(element("input", { type: "number", min: 0, max: 100, step: 1 }),
+    (input) => { input.title = t("levelPercent"); });
+  const change = () => {
+    level.disabled = automatic.checked;
+    const manual = { automatic: false, level: level.value === "" ? 100 : Number(level.value) };
+    onChange(automatic.checked ? { automatic: true, level: null } : manual);
+  };
+  automatic.addEventListener("change", change);
+  level.addEventListener("change", change);
+  return {
+    node: element("span", {},
+      element("label", {}, automatic, " ", translated("span", "automatic")), " ", level, " %"),
+    show: (value) => {
+      automatic.checked = value.automatic;
+      level.disabled = value.automatic;
+      level.value = value.level ?? "";
+    },
+  };
+}
+
+const clock = (seconds) => [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60),
+  Math.floor(seconds % 60)].map((part) => String(part).padStart(2, "0")).join(":");
+
+/** Values as labelled bars with their share of the total; times by default. */
+function loadBars(times, names = times.map((_, index) => () => String(index + 1)),
+  format = clock) {
+  const total = times.reduce((sum, time) => sum + time, 0) || 1;
+  return element("div", {}, ...times.map((time, index) => {
+    const bar = element("span", { className: "bar" });
+    bar.style.width = `${(100 * time) / total}%`;
+    if (time) bar.style.minWidth = "3px";
+    const percent = Math.round((100 * time) / total);
+    // Something used must not look like nothing.
+    const share = time && !percent ? "<1" : percent;
+    return element("div", { className: "load" }, element("span", {}, names[index]()),
+      element("span", { className: "track" }, bar),
+      element("span", {}, `${format(time)} (${share} %)`));
+  }));
+}
+
+/** A protection counter with its two halves, whose separate meaning is unknown. */
+const withHalves = (address) => (total, raw) =>
+  `${total} (${raw[address] % 0x10000} + ${Math.floor(raw[address] / 0x10000)})`;
+
+/** Motor time of each mode. */
+const modeBars = (times, modes = ["auto", "favorite", "soft"]) => {
+  const bars = loadBars(times, modes.map(
+    (name) => () => t(`toolMode.${name}`)));
+  bars.classList.add("named");
+  return bars;
+};
+
+/** Run counts by duration. The limits are unknown; the marks are observed times. */
+const runBars = (runs) => {
+  const marks = ["1 (≈1 s)", "2", "3", "4", "5", "6 (≥45 s)"];
+  const bars = loadBars(runs, marks.map((mark) => () => mark), String);
+  bars.classList.add("named");
+  bars.append(translated("p", "runLengthsNote", { className: "note" }));
+  return bars;
+};
+
+// Key of the statistics, label, formatter and options.
+const STATISTICS = [
+  ["motorRuntime", "reading.motor_runtime", duration],
+  ["poweredTime", "reading.powered_time", duration],
+  ["switchCycles", "reading.switch_cycles", String],
+  ["powerRanges", "reading.power_ranges", (times) => loadBars(times), { stacked: true }],
+  ["kickbackActivations", "reading.kickback_activations", String],
+  ["dropActivations", "reading.drop_control_activations", String],
+  ["restartProtectionActivations", "reading.restart_protection_activations", String],
+  ["modeTimes", "reading.mode_times", (times) => modeBars(times), { stacked: true }],
+  ["ecoTimes", "reading.mode_times", (times) => modeBars(times, ["normal", "eco"]),
+    { stacked: true }],
+  ["runLengths", "reading.run_lengths", (runs) => runBars(runs), { stacked: true }],
+  ["gearRatio", "reading.gear_ratio",
+    (ratio) => `${ratio.toLocaleString(language, { maximumFractionDigits: 2 })} : 1`],
+  ["cutOffsHeat", "reading.cut_offs_heat", withHalves(133), { uncertain: true }],
+  ["cutOffsMotor", "reading.cut_offs_motor", withHalves(134), { uncertain: true }],
+  ["cutOffsOther", "reading.cut_offs_other", withHalves(135), { uncertain: true }],
+  ["powerReductionsHeat", "reading.power_reductions_heat", withHalves(137), { uncertain: true }],
+  ["powerReductionsMotor", "reading.power_reductions_motor", String],
+];
+
+// Settings of an STP tool and how to create their control.
+const STP_SETTINGS = [
+  ["ui_brightness", createBrightnessControl],
+  ["ui_afterglow", (onChange) => createControl(SETTINGS.ui_afterglow, onChange)],
+  ["work_light_brightness", (onChange) => createControl(SETTINGS.work_light_brightness, onChange)],
+  ["work_light_afterglow", (onChange) => createControl(SETTINGS.work_light_afterglow, onChange)],
+  ["soft_start", (onChange) => createControl(SETTINGS.soft_start, onChange)],
+];
+
+/**
+ * Lowest and highest speed allowed for a device: the widest range ever seen on
+ * it, so that narrowing the speeds can be undone.
+ */
+function speedLimits(deviceId, speeds) {
+  const key = `speed-limits:${deviceId}`;
+  let known = [];
+  try {
+    known = JSON.parse(localStorage.getItem(key)) ?? [];
+  } catch {
+    // Without storage only the current speeds are known.
+  }
+  const all = [...known, ...speeds].filter((rpm) => rpm > 0);
+  const limits = [Math.min(...all), Math.max(...all)];
+  try {
+    localStorage.setItem(key, JSON.stringify(limits));
+  } catch {
+    // The limits then only last until the page is reloaded.
+  }
+  return limits;
+}
+
+const tokenKey = (deviceId) => `access-token:${deviceId}`;
+
+function storedToken(deviceId) {
+  try {
+    return Number(localStorage.getItem(tokenKey(deviceId))) || null;
+  } catch {
+    return null;
+  }
+}
+
+function storeToken(deviceId, token) {
+  try {
+    if (token) localStorage.setItem(tokenKey(deviceId), token);
+    else localStorage.removeItem(tokenKey(deviceId));
+  } catch {
+    // The tool then has to be authorized again next time.
+  }
+}
+
+/** Panels of a tool that speaks STP. */
+class StpSession extends Session {
+  async start() {
+    this.entry.report(message("message.reading"));
+    const info = this.addPanel("panel.device");
+    row(info, "name", this.connection.device.name ?? "—");
+    if (this.connection.module) row(info, "module", this.connection.module);
+    const number = await this.#tryRead("product_number");
+    const model = number ? GCY.findModel(MODELS, number) : null;
+    this.entry.model = model;
+    row(info, "model", model?.name ?? translated("span", number ? "unknown" : "modelNotReported"));
+    if (number) row(info, "productNumber", number);
+    const versions = await this.#tryRead("versions");
+    if (versions) {
+      row(info, "softwareVersion", versions.software);
+      row(info, "hardwareVersion", versions.hardware);
+      row(info, "bootloaderVersion", versions.bootloader);
+    }
+    const identity = await this.#tryRead("identity");
+    if (identity) row(info, "identity", identity);
+
+    this.entry.report(message("message.looking"));
+    const readings = this.addPanel("panel.tool");
+    for (const [name, format] of STP_READINGS) await this.#addReading(readings, name, format);
+    const settings = this.addPanel("panel.settings");
+    for (const [name, factory] of STP_SETTINGS) await this.#addSetting(settings, name, factory);
+    await this.#buildSpeeds();
+    await this.#buildFavorite();
+    await this.#buildStatistics();
+    this.buildDiagnostics();
+    this.#buildReset();
+    this.entry.report(message("message.connected"));
+  }
+
+  async #buildSpeeds() {
+    let count = await this.#tryRead("speed_level_count");
+    let speeds = await this.#tryRead("speed_rpm");
+    // A tool without speed levels still answers, with zeros.
+    if (!count || !speeds?.some((rpm) => rpm > 0)) return;
+    let limits = speedLimits(this.connection.device.id, speeds);
+    const section = this.addPanel("panel.speeds", { danger: true });
+    const select = element("select", {},
+      ...[2, 3, 4, 5, 6].map((number) => element("option", { value: number }, String(number))));
+    const inputs = element("span", { className: "gears" });
+    await this.#addAuthorization(section);
+    const range = localized(element("p", { className: "note" }), (node) => {
+      node.textContent = t("speedRange", { min: limits[0], max: limits[1] });
+    });
+    // Choices not applied yet must survive a refresh.
+    const edited = { count: false, speeds: false };
+    select.addEventListener("change", () => { edited.count = true; });
+    inputs.addEventListener("input", () => { edited.speeds = true; });
+    const show = () => {
+      if (!edited.count) select.value = String(count);
+      if (edited.speeds) return;
+      inputs.replaceChildren(...speeds.map((rpm, index) => element("label", {},
+        localized(element("span"), (node) => {
+          node.textContent = t("gear", { number: index + 1 });
+        }),
+        element("input",
+          { type: "number", min: limits[0], max: limits[1], step: 100, value: rpm }))));
+    };
+    const reload = async () => {
+      count = (await this.#tryRead("speed_level_count")) ?? count;
+      speeds = (await this.#tryRead("speed_rpm")) ?? speeds;
+      limits = speedLimits(this.connection.device.id, speeds);
+      range.localize();
+      show();
+    };
+    const change = (name, value, label) => guarded(async () => {
+      try {
+        const question = () => t("confirm.speeds", { device: this.entry.title });
+        if (!confirm(question())) return;
+        const wanted = value();
+        statusOf(section)(name === "speed_rpm" ? message("message.writingSpeeds")
+          : message("message.writing", { label }));
+        await this.connection.stpWrite(name, wanted);
+        // A new number of levels brings new speeds, so drop unapplied ones too.
+        edited.speeds = false;
+        if (name === "speed_level_count") edited.count = false;
+        statusOf(section)(message("message.saved", { label }));
+      } finally {
+        document.activeElement?.blur();
+        await reload();
+      }
+    }, statusOf(section));
+    const applyCount = translated("button", "applyCount");
+    applyCount.addEventListener("click", () => change("speed_level_count",
+      () => Number(select.value), message("reading.speed_level_count")));
+    const apply = translated("button", "applySpeeds");
+    apply.addEventListener("click", () => change("speed_rpm", () => {
+      const wanted = [...inputs.querySelectorAll("input")].map((input) => Number(input.value));
+      try {
+        return STP.checkSpeeds(wanted, speeds.length, limits);
+      } catch {
+        throw new LocalizedError("error.speeds", { min: limits[0], max: limits[1] });
+      }
+    }, message("reading.speed_rpm")));
+    row(section, "reading.speed_level_count", element("span", {}, select, " ", applyCount));
+    const editor = element("div", { className: "gears" }, inputs, apply);
+    inputs.style.flex = "1";
+    row(section, "reading.speed_rpm", editor).classList.add("stacked");
+    section.append(range);
+    show();
+    await this.addRefresher(reload);
+  }
+
+  /** The diagnostics of an STP tool, including counters nobody has named yet. */
+  async diagnose(progress) {
+    const requests = [
+      ...STP_DUMP_MESSAGES.map((id) => [`message ${id}`, id, []]),
+      ["message 75 (06 03)", 75, [0x30, 3]],
+      ...STP_FAVORITES.map((name) => [name, STP.VALUES[name].messageId,
+        STP.selectorPayload(name)]),
+    ];
+    const total = requests.length + STP_DUMP_COUNTERS.length;
+    const lines = ["know-your-blue-tool diagnostics", new Date().toISOString(), "protocol: STP",
+      `model: ${this.entry.model?.name ?? "unknown"}`, `module: ${this.connection.module ?? "unknown"}`];
+    let done = 0;
+    for (const [label, messageId, payload] of requests) {
+      progress(++done, total);
+      lines.push(`${label}: ${await this.connection.stpRawRead(messageId, payload)}`);
+    }
+    const counters = {};
+    for (const address of STP_DUMP_COUNTERS) {
+      progress(++done, total);
+      const value = await this.connection.stpCounter(address);
+      if (value !== undefined) counters[address] = value;
+    }
+    lines.push("", "counters changed since the previous dump:",
+      ...counterChanges(this.connection.device.id, counters), "", "counters:",
+      ...Object.entries(counters).map(([address, value]) => `${address}: ${value}`));
+    return lines;
+  }
+
+  /** Settings the tool uses while "favourite" is selected on its panel. */
+  async #buildFavorite() {
+    const found = [];
+    for (const name of STP_FAVORITES) {
+      const value = await this.#tryRead(name);
+      if (value !== undefined) found.push([name, value]);
+    }
+    // A saw answers some of these too; only a rotary hammer has the chiselling part.
+    if (!found.some(([name]) => name === "favorite_chiseling")) return;
+    const section = this.addPanel("panel.favorite", { danger: true });
+    section.append(translated("p", "favoriteNote", { className: "note" }));
+    await this.#addAuthorization(section);
+    for (const [name, value] of found) await this.#addFavorite(section, name, value);
+  }
+
+  /** One part of the favourite mode; nothing is written before its button is clicked. */
+  async #addFavorite(section, name, initial) {
+    let current = initial;
+    let edited = false;
+    const control = favoriteControl(name, initial, () => { edited = true; });
+    const apply = translated("button", "apply");
+    const refresh = async () => {
+      current = (await this.#tryRead(name)) ?? current;
+      if (!edited) control.show(current);
+    };
+    apply.addEventListener("click", () => guarded(async () => {
+      const wanted = control.value();
+      const kickbackOff = name === "favorite_kickback" && !wanted.enabled;
+      const question = kickbackOff ? "confirm.kickbackOff" : "confirm.favorite";
+      if (!confirm(t(question, { device: this.entry.title }))) return;
+      const label = message(`setting.${name}`);
+      apply.disabled = true;
+      try {
+        statusOf(section)(message("message.writingFavorite", { label }));
+        await this.connection.stpWrite(name, wanted);
+        statusOf(section)(message("message.saved", { label }));
+      } finally {
+        apply.disabled = false;
+        edited = false;
+        await refresh();
+      }
+    }, statusOf(section)));
+    row(section, `setting.${name}`, element("span", {}, control.node, " ", apply))
+      .classList.add("stacked");
+    await this.addRefresher(refresh);
+  }
+
+  /** Speed settings are only accepted from an authorized client. */
+  async #addAuthorization(section) {
+    const deviceId = this.connection.device.id;
+    let authorized = false;
+    const status = localized(element("span"), (node) => {
+      node.textContent = t(authorized ? "yes" : "no");
+    });
+    const button = translated("button", "authorize");
+    const check = async () => {
+      try {
+        authorized = await this.connection.stpAuthorized();
+      } catch (error) {
+        if (!this.connection.device.gatt.connected) throw error;
+        authorized = false;
+      }
+      status.localize();
+      button.hidden = authorized;
+    };
+    const token = storedToken(deviceId);
+    if (token) {
+      try {
+        await this.connection.stpAuthorize(token, false);
+      } catch (error) {
+        if (!this.connection.device.gatt.connected) throw error;
+        // No longer registered, for example after a reset of the tool.
+      }
+    }
+    await this.addRefresher(check);
+    button.addEventListener("click", () => guarded(async () => {
+      if (!confirm(t("confirm.authorize", { device: this.entry.title }))) return;
+      statusOf(section)(message("message.pressButton"));
+      const wanted = crypto.getRandomValues(new Uint32Array(1))[0] % 0x7fffffff + 1;
+      storeToken(deviceId, await this.connection.stpAuthorize(wanted, true));
+      await check();
+      statusOf(section)(message("message.authorized"));
+    }, statusOf(section)));
+    row(section, "authorized", element("span", {}, status, " ", button));
+  }
+
+  async #buildStatistics() {
+    let statistics = await this.connection.stpStatistics();
+    if (!statistics) return;
+    const section = this.addPanel("panel.statistics");
+    const outputs = STATISTICS.filter(([key]) => statistics[key] !== null && statistics[key] !== undefined)
+      .map(([key, label, format, { uncertain, stacked } = {}]) => {
+        const output = localized(element("div"), (node) => {
+          node.replaceChildren(statistics[key] === null
+            ? "—" : format(statistics[key], statistics.raw));
+        });
+        const line = row(section, label, output);
+        if (uncertain) line.firstChild.after(translated("span", "uncertain", { className: "tag" }));
+        if (stacked) line.classList.add("stacked");
+        return output;
+      });
+    // Not part of the refresh: it takes many requests.
+    const reload = translated("button", "readAgain");
+    reload.addEventListener("click", () => guarded(() => whileBusy(reload, async () => {
+      statistics = (await this.connection.stpStatistics()) ?? statistics;
+      for (const output of outputs) output.localize();
+      const time = new Date().toLocaleTimeString(language);
+      statusOf(section)(message("message.refreshed", { time }));
+    }), statusOf(section)));
+    row(section, "panel.statistics", reload);
+    section.append(translated("p", "statisticsNote", { className: "note" }));
+  }
+
+  #buildReset() {
+    const section = this.addPanel("panel.dangerZone", { danger: true });
+    const reset = translated("button", "factoryReset");
+    reset.addEventListener("click", () => guarded(async () => {
+      if (!confirm(t("confirm.reset", { device: this.entry.title }))) return;
+      await this.connection.stpFactoryReset();
+      storeToken(this.connection.device.id, null);
+      statusOf(section)(message("message.resetRequested"));
+      await this.refresh();
+    }, statusOf(section)));
+    row(section, "restoreAll", reset);
+  }
+
+  async #tryRead(name) {
+    try {
+      return await this.connection.stpRead(name);
+    } catch (error) {
+      if (!this.connection.device.gatt.connected) throw error;
+      return undefined;
+    }
+  }
+
+  async #addReading(section, name, format) {
+    let value = await this.#tryRead(name);
+    if (value === undefined) return;
+    let first = true;
+    const output = localized(element("span"), (node) => {
+      node.textContent = value === undefined ? "—" : format(value);
+    });
+    row(section, `reading.${name}`, output);
+    await this.addRefresher(async () => {
+      if (!first) value = await this.#tryRead(name);
+      first = false;
+      output.localize();
+    });
+  }
+
+  async #addSetting(section, name, factory) {
+    if ((await this.#tryRead(name)) === undefined) return;
+    let control;
+    const refresh = async () => {
+      const value = await this.#tryRead(name);
+      control.node.inert = value === undefined;
+      if (value !== undefined && !control.node.contains(document.activeElement)) control.show(value);
+    };
+    control = factory((value) => guarded(async () => {
+      control.node.inert = true;
+      try {
+        const label = message(`setting.${name}`);
+        statusOf(section)(message("message.writing", { label }));
+        await this.connection.stpWrite(name, value);
+        statusOf(section)(message("message.saved", { label }));
+      } finally {
+        document.activeElement?.blur();
+        await refresh();
+      }
+    }, statusOf(section)));
+    row(section, `setting.${name}`, control.node);
+    await this.addRefresher(refresh);
+  }
+}
+
+/** One device of the list: its connection, panels and last message. */
+class DeviceEntry {
+  session = null;
+  model = null;
+  status = { describe: () => "", isError: false };
+  view = element("div", { hidden: true });
+
+  constructor(device, number) {
+    this.device = device;
+    this.number = number;
+    device.addEventListener("gattserverdisconnected", () => this.disconnect(message("message.deviceDisconnected")));
+    $("panels").append(this.view);
+  }
+
+  get title() {
+    return `${this.number}. ${this.model?.name ?? this.device.name ?? t("unnamedDevice")}`;
+  }
+
+  report = (describe, isError = false) => {
+    this.status = { describe, isError };
+    render();
+  };
+
+  async connect() {
+    if (this.session) return;
+    const connection = new Connection(this.device, () => this.title);
+    let session = new Session(connection, this);
+    this.session = session;
+    try {
+      this.report(message("message.connecting"));
+      await connection.open();
+      // Disconnected while the connection was being opened.
+      if (this.session !== session) return;
+      // Only now: a failed attempt keeps what was read before.
+      this.view.replaceChildren();
+      this.view.classList.remove("stale");
+      if (connection.protocol === "stp") this.session = session = new StpSession(connection, this);
+      await session.start();
+    } catch (error) {
+      // Disconnecting while loading is not a failure.
+      if (this.session !== session) return;
+      this.disconnect(describeError(error), true);
+    }
+  }
+
+  disconnect(describe, isError = false) {
+    const ended = this.session;
+    if (!ended) return;
+    // Cleared first: closing may fire the disconnect event right away.
+    this.session = null;
+    ended.connection.close();
+    this.#freeze();
+    this.report(describe, isError);
+  }
+
+  /** Keep what was read, but take away the controls that need a connection. */
+  #freeze() {
+    if (this.view.classList.contains("stale") || !this.view.firstChild) return;
+    this.view.classList.add("stale");
+    // Not the whole view: its text must stay selectable.
+    for (const control of this.view.querySelectorAll("button, input, select, label")) {
+      if (!control.dataset.offline) control.inert = true;
+    }
+    this.view.prepend(translated("p", "staleNote", { className: "note" }));
+  }
+
+  async remove() {
+    this.disconnect(() => "");
+    this.view.remove();
+    entries.delete(this.device.id);
+    if (selected === this) select(entries.values().next().value ?? null);
+    else render();
+    // Also withdraw the permission where the browser supports it.
+    await this.device.forget?.();
+  }
+}
+
+const entries = new Map();
+let selected = null;
+let deviceCount = 0;
+
+function select(entry) {
+  selected = entry;
+  render();
+}
+
+function render() {
+  $("devices").hidden = entries.size === 0;
+  $("device-list").replaceChildren(...[...entries.values()].map((entry) => {
+    const button = element("button", { className: "device" },
+      element("span", {}, entry.title),
+      element("span", { className: "note" },
+        t(entry.session ? "statusConnected" : "statusDisconnected")));
+    button.setAttribute("aria-pressed", String(entry === selected));
+    button.addEventListener("click", () => select(entry));
+    return button;
+  }));
+  for (const entry of entries.values()) entry.view.hidden = entry !== selected;
+  const connected = Boolean(selected?.session);
+  for (const id of ["refresh", "identify", "disconnect", "auto-label"]) $(id).hidden = !connected;
+  $("connect").hidden = !selected || connected;
+  $("remove").hidden = !selected;
+  if (selected?.session?.connection.protocol === "stp") $("identify").hidden = true;
+  const status = selected?.status ?? shownMessage;
+  showMessage(status.describe, status.isError);
+}
+
+async function addDevice() {
+  const filters = [
+    { manufacturerData: [{ companyIdentifier: GCY.BOSCH_COMPANY_ID }] },
+    { services: [GCY.SERVICE_UUIDS[0]] },
+  ];
+  let device;
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      ...($("show-all").checked ? { acceptAllDevices: true } : { filters }),
+      optionalServices: [...GCY.SERVICE_UUIDS, "device_information"],
+    });
+  } catch (error) {
+    if (error.name === "NotFoundError") return; // The chooser was cancelled.
+    throw error;
+  }
+  if (!entries.has(device.id)) entries.set(device.id, new DeviceEntry(device, ++deviceCount));
+  const entry = entries.get(device.id);
+  select(entry);
+  await entry.connect();
+}
+
+/** Run an action of the selected device and show its failure there. */
+function withSelected(action) {
+  const entry = selected;
+  return guarded(() => action(entry), entry.report);
+}
+
+$("add").addEventListener("click", () => guarded(addDevice));
+$("connect").addEventListener("click", () => withSelected((entry) => entry.connect()));
+$("disconnect").addEventListener("click", () => selected.disconnect(message("message.disconnected")));
+$("remove").addEventListener("click", () => withSelected((entry) => entry.remove()));
+$("refresh").addEventListener("click", () => withSelected((entry) => whileBusy($("refresh"), async () => {
+  await entry.session.refresh();
+  const time = new Date().toLocaleTimeString(language);
+  if (entry.session) entry.report(message("message.refreshed", { time }));
+})));
+$("identify").addEventListener("click", () => withSelected(async (entry) => {
+  await entry.session.connection.write("identify", true);
+  entry.report(message("message.identifyRequested"));
+}));
+$("copy-log").addEventListener("click", () => guarded(() => navigator.clipboard.writeText($("log").textContent)));
+setInterval(() => {
+  if ($("auto").checked && selected?.session) withSelected((entry) => entry.session?.refresh());
+}, AUTO_REFRESH_MS);
+
+$("language").addEventListener("change", (event) => setLanguage(event.target.value));
+applyLanguage();
+
+if (!navigator.bluetooth) {
+  $("add").disabled = true;
+  showMessage(message("error.noWebBluetooth"), true);
+}
+</script>
+</body>
+</html>

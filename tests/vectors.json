@@ -1,0 +1,239 @@
+{
+  "read_frames": [
+    { "command": "bare_number", "frame": "12 22 00 9a" },
+    { "command": "slot_states", "frame": "18 22 00 12" },
+    { "command": "state_of_charge", "frame": "18 22 00 67" },
+    { "command": "motor_runtime", "frame": "14 22 00 1a" },
+    { "command": "led_afterglow", "frame": "13 22 00 12" }
+  ],
+  "write_frames": [
+    { "command": "charging_mode", "value": 3, "slot": 1, "frame": "18 64 00 3a 01 03" },
+    { "command": "default_charging_mode", "value": 1, "slot": 2, "frame": "18 64 00 3c 02 01" },
+    { "command": "charge_complete_tone", "value": true, "slot": 1, "frame": "18 64 00 40 01 01" },
+    { "command": "charge_complete_tone", "value": false, "slot": 1, "frame": "18 64 00 40 01 02" },
+    { "command": "kickback_level", "value": 2, "frame": "12 63 00 89 02" },
+    { "command": "e_clutch", "value": true, "frame": "12 63 00 8a 01" },
+    { "command": "soft_start", "value": true, "frame": "12 63 00 8b 65" },
+    { "command": "soft_start", "value": false, "frame": "12 63 00 8b 64" },
+    { "command": "work_light_brightness", "value": { "enabled": true, "level": 66 }, "frame": "12 63 00 8f c2" },
+    { "command": "ui_brightness", "value": { "enabled": false, "level": 100 }, "frame": "12 63 00 8d 64" },
+    { "command": "ui_afterglow", "value": 30, "frame": "12 63 00 8e 1e" },
+    { "command": "identify", "value": true, "frame": "12 43 01 00 01" },
+    { "command": "motor_lock", "value": true, "frame": "12 63 00 7d 01" },
+    { "command": "unlock_pin", "value": 1234, "frame": "12 44 00 7b 04 d2" },
+    { "command": "factory_reset", "value": true, "frame": "12 43 00 67 01" }
+  ],
+  "invalid_writes": [
+    { "command": "charging_mode", "value": 0, "slot": 1 },
+    { "command": "charging_mode", "value": 7, "slot": 1 },
+    { "command": "charging_mode", "value": 1, "slot": 0 },
+    { "command": "charge_complete_tone", "value": 0, "slot": 1 },
+    { "command": "kickback_level", "value": 4 },
+    { "command": "ui_afterglow", "value": 4 },
+    { "command": "work_light_brightness", "value": { "enabled": true, "level": 101 } },
+    { "command": "unlock_pin", "value": 10000 },
+    { "command": "locked", "value": true }
+  ],
+  "decode": [
+    { "command": "bare_number", "payload": "32 36 30 37 32 32 36 33 31 37", "value": "2607226317" },
+    { "command": "elo_number", "payload": "31 36 30 37 35 30 33 37 30 32", "value": "1607503702" },
+    { "command": "slot_states", "payload": "01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00", "value": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { "command": "battery_temperature", "payload": "01 ff", "value": { "slot": 1, "value": null } },
+    { "command": "slot_error", "payload": "01 00 00", "value": { "slot": 1, "value": [] } },
+    { "command": "serial_number", "payload": "00 00 01 e2 40", "value": "000123456" },
+    { "command": "serial_number", "payload": "00 00 00 00 00", "value": "" },
+    { "command": "production_date", "payload": "07 e8 03", "value": { "year": 2024, "month": 3 } },
+    { "command": "production_date", "payload": "00 00 00", "value": null },
+    { "command": "used_protocol_version", "payload": "01 02 03", "value": "1.2.3" },
+    { "command": "battery_level", "payload": "d5", "value": 85 },
+    { "command": "status", "payload": "41", "value": ["standby", "kickback_control_activated"] },
+    { "command": "status", "payload": "02 20", "value": ["running", "battery_low_alert"] },
+    { "command": "soft_start", "payload": "65", "value": true },
+    { "command": "work_light_brightness", "payload": "a1", "value": { "enabled": true, "level": 33 } },
+    { "command": "motor_runtime", "payload": "00 00 8c a0", "value": 3600 },
+    { "command": "kickback_activations", "payload": "01 02", "value": 258 },
+    { "command": "slot_states", "payload": "04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00", "value": [4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { "command": "state_of_charge", "payload": "01 50", "value": { "slot": 1, "value": 80 } },
+    { "command": "charging_mode", "payload": "01 02", "value": { "slot": 1, "value": 2 } },
+    { "command": "charge_complete_tone", "payload": "01 02", "value": { "slot": 1, "value": false } },
+    { "command": "derating", "payload": "01 02", "value": { "slot": 1, "value": true } },
+    { "command": "slot_error", "payload": "01 00 11", "value": { "slot": 1, "value": ["battery_defect", "battery_overheated"] } },
+    { "command": "battery_temperature", "payload": "01 00", "value": { "slot": 1, "value": null } },
+    { "command": "health_status", "payload": "01 47", "value": { "slot": 1, "value": { "available": true, "ready": true } } },
+    { "command": "inserted_battery", "payload": "01 00 00 00 00 00", "value": { "slot": 1, "value": null } },
+    { "command": "inserted_battery", "payload": "01 01 00 00 00 00", "value": { "slot": 1, "value": { "kind": "GBA", "voltage": 18, "capacity_ah": null, "cells_series": null, "cells_parallel": null, "cell_id": null } } },
+    { "command": "inserted_battery", "payload": "01 08 28 01 50 aa", "value": { "slot": 1, "value": { "kind": "ProCORE", "voltage": 18, "capacity_ah": 8, "cells_series": 5, "cells_parallel": 2, "cell_id": 170 } } }
+  ],
+  "short_payloads": [
+    { "command": "bare_number", "payload": "31 32" },
+    { "command": "state_of_charge", "payload": "" },
+    { "command": "state_of_charge", "payload": "01" },
+    { "command": "slot_error", "payload": "01 00" }
+  ],
+  "stp": {
+    "build": [
+      {
+        "id": 105,
+        "access": 0,
+        "type": 1,
+        "payload": "",
+        "frame": "04 09 a4"
+      },
+      {
+        "id": 97,
+        "access": 0,
+        "type": 1,
+        "payload": "",
+        "frame": "04 09 84"
+      },
+      {
+        "id": 82,
+        "access": 3,
+        "type": 0,
+        "payload": "",
+        "frame": "04 01 4b"
+      },
+      {
+        "id": 107,
+        "access": 0,
+        "type": 2,
+        "payload": "30 02",
+        "frame": "24 11 02 ac 30 02"
+      },
+      {
+        "id": 106,
+        "access": 1,
+        "type": 1,
+        "payload": "30 0a",
+        "frame": "24 09 02 a9 30 0a"
+      }
+    ],
+    "values": [
+      {
+        "name": "versions",
+        "frame": "24 11 0f 84 32 03 03 00 00 3a 03 a1 b1 02 42 03 02 02 00",
+        "value": {
+          "software": "3.0.0",
+          "hardware": "161.177.2",
+          "bootloader": "2.2.0"
+        }
+      },
+      {
+        "name": "ui_brightness",
+        "frame": "24 11 04 a4 30 01 38 64",
+        "value": {
+          "automatic": false,
+          "level": 100
+        }
+      },
+      {
+        "name": "ui_afterglow",
+        "frame": "24 11 02 a8 30 0a",
+        "value": 10
+      },
+      {
+        "name": "speed_level_count",
+        "frame": "24 11 02 78 30 06",
+        "value": 6
+      },
+      {
+        "name": "speed_rpm",
+        "frame": "24 11 0e 74 32 0c 98 02 ca 02 86 03 b8 03 f4 03 a6 04",
+        "value": [
+          2800,
+          3300,
+          3900,
+          4400,
+          5000,
+          5500
+        ]
+      },
+      {
+        "name": "battery_level",
+        "frame": "24 11 02 50 30 17",
+        "value": 23
+      },
+      {
+        "name": "work_light_brightness",
+        "frame": "24 11 04 e4 30 01 38 41",
+        "value": {
+          "enabled": true,
+          "level": 65
+        }
+      },
+      {
+        "name": "work_light_afterglow",
+        "frame": "24 11 02 e8 30 04",
+        "value": 4
+      },
+      {
+        "name": "identity",
+        "frame": "24 11 06 60 32 04 de ad be ef",
+        "value": "deadbeef"
+      }
+    ],
+    "status": {
+      "frame": "24 01 09 4b 32 01 04 3a 01 04 42 01 04",
+      "value": {
+        "powertrain": [
+          "ok"
+        ],
+        "battery": [
+          "ok"
+        ],
+        "mcu": [
+          "ok"
+        ]
+      }
+    },
+    "greeting": "04 09 ac",
+    "counters": {
+      "raw": {
+        "80": 529789,
+        "87": 6277,
+        "125": 80325,
+        "126": 106688,
+        "127": 157501,
+        "128": 89821,
+        "129": 66533,
+        "130": 24874,
+        "131": 3758,
+        "132": 56,
+        "133": 0,
+        "134": 0,
+        "135": 0,
+        "137": 196608,
+        "138": 846,
+        "139": 131075,
+        "140": 851969
+      },
+      "value": {
+        "motor_runtime": 52978.9,
+        "switch_cycles": 6277,
+        "power_ranges": [
+          8032.5,
+          10668.8,
+          15750.1,
+          8982.1,
+          6653.3,
+          2487.4,
+          375.8,
+          5.6
+        ],
+        "kickback_activations": 3,
+        "drop_activations": 2,
+        "restart_protection_activations": 1,
+        "motor_speeds": null,
+        "powered_time": null,
+        "mode_times": null,
+        "eco_times": null,
+        "run_lengths": null,
+        "cut_offs_heat": 0,
+        "cut_offs_motor": 0,
+        "cut_offs_other": 0,
+        "power_reductions_heat": 3,
+        "power_reductions_motor": 846
+      }
+    }
+  }
+}
